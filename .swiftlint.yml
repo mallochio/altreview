@@ -1,0 +1,67 @@
+# Swift adaptation of the personal lint policy (mallochio/lint-policy v0.4.4).
+#
+#   no-comments         -> no_explanatory_comments + no_block_comments (custom)
+#   require-docstrings  -> missing_docs
+#   line-limits         -> file_length 299, function_body_length 29
+#   suppression-ratchet -> suppression_needs_reason (custom) + the baseline
+#   top-level-order     -> import_not_top_level (custom)
+#   numeric-guards      -> not applicable: Swift's Bool is not numeric
+#   reinvention-guard   -> review guidance in AGENTS.md; no SwiftLint rule
+#
+# line_length is disabled to mirror the E501 ignore in the Python stack.
+# SwiftLint's other default rules run as the community baseline, with --strict
+# in CI. Generated OpenReview client sources live in Packages/AltReviewKit/.build,
+# outside the included roots, so the whole tracked source tree is linted.
+
+included:
+  - App/Sources
+  - Packages/AltReviewKit/Sources
+  - Packages/AltReviewKit/Tests
+
+disabled_rules:
+  - line_length
+
+opt_in_rules:
+  - missing_docs
+
+file_length:
+  warning: 299
+  error: 299
+
+function_body_length:
+  warning: 29
+  error: 29
+
+function_parameter_count:
+  warning: 5
+  error: 5
+  ignores_default_parameters: false
+
+missing_docs:
+  warning: [open, public, internal, private, fileprivate]
+
+custom_rules:
+  no_explanatory_comments:
+    name: "No explanatory comments"
+    regex: '//(?!/)(?!\s*(?:MARK|swiftlint|swiftformat|swift-tools-version|sourcery):)'
+    match_kinds: [comment]
+    message: "No explanatory comments; move the note into a doc comment (///) or delete it"
+    severity: error
+  no_block_comments:
+    name: "No block comments"
+    regex: '/\*(?!\*)'
+    match_kinds: [comment]
+    message: "No /* */ comments; use /// doc comments"
+    severity: error
+  suppression_needs_reason:
+    name: "Suppression needs a reason"
+    regex: '(swiftlint|swiftformat):disable(:(this|next|previous))?(?![^\n]*- reason:)'
+    match_kinds: [comment]
+    message: "suppression needs a reason: add ' - reason: <why>'"
+    severity: error
+  import_not_top_level:
+    name: "Imports at top level only"
+    regex: '^[ \t]+import\b'
+    match_kinds: [keyword]
+    message: "import must be at the top level of the file"
+    severity: error
