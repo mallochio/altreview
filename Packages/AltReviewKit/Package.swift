@@ -1,6 +1,7 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
+/// The AltReviewKit package definition.
 let package = Package(
     name: "AltReviewKit",
     platforms: [

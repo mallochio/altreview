@@ -2,7 +2,7 @@ name: Lint Policy
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -21,12 +21,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Check for Swift sources
         id: swift
         run: |
           count="$(git ls-files '*.swift' | awk '
-            /^(App\/Sources|Packages\/AltReviewKit\/Sources|Packages\/AltReviewKit\/Tests)\// { n++ }
+            /^(App|Packages\/AltReviewKit)\// { n++ }
             END { print n + 0 }')"
           echo "count=$count" >> "$GITHUB_OUTPUT"
 
@@ -56,6 +58,23 @@ jobs:
         if: steps.swift.outputs.count != '0'
         run: swiftformat --lint .
 
+      - name: Prepare base baseline
+        if: steps.swift.outputs.count != '0'
+        run: |
+          base="$RUNNER_TEMP/base-baseline.json"
+          ref=""
+          if [ -n "${GITHUB_BASE_REF:-}" ]; then
+            git fetch --quiet origin "$GITHUB_BASE_REF"
+            ref="FETCH_HEAD"
+          elif git rev-parse --verify --quiet HEAD^ >/dev/null; then
+            ref="HEAD^"
+          fi
+          if [ -n "$ref" ] && git cat-file -e "$ref:.swiftlint-baseline.json" 2>/dev/null; then
+            git show "$ref:.swiftlint-baseline.json" > "$base"
+          else
+            printf '[]\n' > "$base"
+          fi
+
       - name: Verify the baseline matches the tree
         if: steps.swift.outputs.count != '0'
-        run: .github/scripts/verify-baseline.sh
+        run: .github/scripts/verify-baseline.sh .swiftlint-baseline.json "$RUNNER_TEMP/base-baseline.json"
