@@ -6,8 +6,56 @@ if [ "$(uname -s)" != "Linux" ]; then
 fi
 
 SWIFT_VERSION="6.4.4"
-SWIFTLY_HOME="${HOME}/.local/share/swiftly"
-SWIFTLY_BIN="${SWIFTLY_HOME}/bin/swiftly"
+SWIFTLY_HOME="${SWIFTLY_HOME_DIR:-${HOME}/.local/share/swiftly}"
+export SWIFTLY_HOME_DIR="${SWIFTLY_HOME}"
+export SWIFTLY_BIN_DIR="${SWIFTLY_HOME}/bin"
+export SWIFTLY_TOOLCHAINS_DIR="${SWIFTLY_HOME}/toolchains"
+SWIFTLY_BIN="${SWIFTLY_BIN_DIR}/swiftly"
+
+install_system_dependencies() {
+  local packages=(
+    binutils
+    ca-certificates
+    gcc
+    git
+    gpg
+    libcurl4-openssl-dev
+    libedit-dev
+    libicu-dev
+    libncurses-dev
+    libpython3-dev
+    libsqlite3-dev
+    libstdc++-12-dev
+    libxml2-dev
+    pkg-config
+    tzdata
+    unzip
+    uuid-dev
+    zip
+  )
+  local missing=()
+  local package
+
+  for package in "${packages[@]}"; do
+    if ! dpkg-query -W -f='${Status}' "${package}" 2>/dev/null | grep -q '^install ok installed$'; then
+      missing+=("${package}")
+    fi
+  done
+
+  if [ "${#missing[@]}" -eq 0 ]; then
+    return
+  fi
+
+  local apt=(apt-get)
+  if [ "$(id -u)" -ne 0 ]; then
+    apt=(sudo -n apt-get)
+  fi
+
+  "${apt[@]}" update -qq
+  "${apt[@]}" install -y -qq "${missing[@]}"
+}
+
+install_system_dependencies
 
 if [ ! -x "${SWIFTLY_BIN}" ]; then
   mkdir -p "${SWIFTLY_HOME}/bin"
