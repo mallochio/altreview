@@ -5,15 +5,18 @@ import Foundation
 actor LocalStore {
     /// Root directory containing one namespace per mode.
     private let baseDirectory: URL
+    /// File operations for the namespace.
+    private let fileManager: FileManager
     /// Shared encoder configured for ISO 8601 dates.
     private let encoder: JSONEncoder
     /// Shared decoder configured for ISO 8601 dates.
     private let decoder: JSONDecoder
 
     /// Creates a store rooted at the supplied directory or Application Support.
-    init(baseDirectory: URL? = nil) {
+    init(baseDirectory: URL? = nil, fileManager: FileManager = .default) {
         let root = baseDirectory ?? Self.defaultBaseDirectory()
         self.baseDirectory = root
+        self.fileManager = fileManager
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -53,7 +56,7 @@ actor LocalStore {
     /// Creates the mode namespace and keeps its contents out of device backups.
     private func prepareDirectory(for mode: AppMode) throws {
         var directory = namespaceDirectory(for: mode)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try directory.setResourceValues(values)
@@ -64,10 +67,10 @@ actor LocalStore {
         namespaceDirectory(for: .sample).appendingPathComponent("replies.json")
     }
 
-    /// Discards confirmed replies when the reader clears Sample data.
-    func clearSampleReplies() throws {
+    /// Erases the active namespace or reports a filesystem failure to the caller.
+    func clear(mode: AppMode) throws {
         do {
-            try FileManager.default.removeItem(at: sampleRepliesFile)
+            try fileManager.removeItem(at: namespaceDirectory(for: mode))
         } catch CocoaError.fileNoSuchFile {
             return
         }

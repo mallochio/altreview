@@ -3,9 +3,9 @@ import Foundation
 extension AppModel {
     /// Validates and stores a reminder, scheduling a local notification.
     func setReminder(taskID: String, date: Date) async -> ReminderSaveResult {
-        guard !isClearingData else { return .invalid("Local data is being cleared.") }
+        guard !isClearingData else { return .rejected("Local data is being cleared.") }
         if let error = ReminderDates.validationError(for: date) {
-            return .invalid(error)
+            return .rejected(error)
         }
         let revision = modeRevision
         let key = reminderIdentifier(for: taskID)
@@ -16,8 +16,9 @@ extension AppModel {
         if latest { pendingReminderRequests[key] = nil }
         guard latest, revision == modeRevision, !isClearingData else {
             if outcome == .scheduled { dependencies.reminderScheduler.cancelReminder(identifier: request) }
-            return .invalid("The active data changed. Set the reminder again.")
+            return .rejected("The active data changed. Set the reminder again.")
         }
+        if case let .failed(message) = outcome { return .rejected(message) }
         cancelStoredReminder(taskID: taskID)
         if outcome == .scheduled {
             if localState.reminderNotificationIDs == nil { localState.reminderNotificationIDs = [:] }
@@ -25,7 +26,7 @@ extension AppModel {
         }
         localState.reminders[taskID] = date
         await persist()
-        return .saved(outcome)
+        return outcome == .scheduled ? .saved : .savedWithoutNotification
     }
 
     /// Removes a reminder and cancels its local notification.

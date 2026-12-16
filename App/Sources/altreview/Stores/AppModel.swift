@@ -128,11 +128,11 @@ final class AppModel {
         await loadActiveMode()
     }
 
-    /// Clears sample replies and invalidates operations that started before the clear.
-    func invalidateClearedSession() async throws {
+    /// Erases persisted data before invalidating the old session.
+    func clearActiveNamespace() async throws {
         guard inFlightConfirmations.isEmpty else { throw AltReviewError.duplicateRequest }
+        try await dependencies.localStore.clear(mode: mode)
         if mode == .sample {
-            try await dependencies.localStore.clearSampleReplies()
             service = dependencies.makeService(mode: .sample)
         }
         modeRevision = UUID()

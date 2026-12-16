@@ -29,10 +29,12 @@ enum ReminderScheduleOutcome: Equatable, Sendable {
 
 /// Result of saving a reminder in the app.
 enum ReminderSaveResult: Equatable, Sendable {
-    /// The reminder was stored and scheduling was attempted.
-    case saved(ReminderScheduleOutcome)
-    /// The chosen date failed validation.
-    case invalid(String)
+    /// The reminder and its notification were saved.
+    case saved
+    /// The date was saved locally because notifications are disabled.
+    case savedWithoutNotification
+    /// The save was rejected without changing the previous reminder.
+    case rejected(String)
 }
 
 /// Result of exporting a reminder to the system calendar.

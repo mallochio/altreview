@@ -109,7 +109,7 @@ extension AppModel {
         isClearingData = true
         defer { isClearingData = false }
         do {
-            try await invalidateClearedSession()
+            try await clearActiveNamespace()
         } catch {
             showToast("Couldn't clear local data. Try again.", style: .error)
             return
@@ -121,7 +121,6 @@ extension AppModel {
         selectedVenueID = nil
         savedOnly = false
         tasks = mergedTasks()
-        await persist()
         await loadActiveMode()
         showToast("Local data cleared")
     }

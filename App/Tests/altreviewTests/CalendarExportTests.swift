@@ -29,7 +29,7 @@ struct CalendarExportTests {
         let error = await model.addLocalTask(title: "Private task title", paperID: nil, paperTitle: nil, dueDate: deadline)
         #expect(error == nil)
         let task = try #require(model.pendingTasks.first)
-        #expect(await model.setReminder(taskID: task.id, date: before) == .saved(.permissionDenied))
+        #expect(await model.setReminder(taskID: task.id, date: before) == .savedWithoutNotification)
         #expect(await model.exportCalendar(taskID: task.id) == .saved)
         #expect(calendar.start == deadline)
         let exported = await model.exportICS(taskID: task.id)
@@ -57,9 +57,9 @@ struct CalendarExportTests {
         scheduler.delay = false
         scheduler.immediateOutcome = .scheduled
         let later = Date().addingTimeInterval(7200)
-        #expect(await model.setReminder(taskID: sampleTaskID, date: later) == .saved(.scheduled))
+        #expect(await model.setReminder(taskID: sampleTaskID, date: later) == .saved)
         scheduler.finish?.resume(returning: .scheduled)
-        guard case .invalid = await saving.value else {
+        guard case .rejected = await saving.value else {
             Issue.record("Expected a reminder from the previous mode to be rejected")
             return
         }
@@ -71,14 +71,68 @@ struct CalendarExportTests {
     }
 
     @MainActor
+    @Test func failedReminderEditKeepsPreviousSchedule() async throws {
+        let scheduler = TestReminderScheduler()
+        scheduler.immediateOutcome = .scheduled
+        let dependencies = try testDependencies(scheduler: scheduler)
+        let model = AppModel(dependencies: dependencies)
+        await model.bootstrap()
+        let taskID = try #require(model.pendingTasks.first?.id)
+        let original = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded() + 3600)
+        #expect(await model.setReminder(taskID: taskID, date: original) == .saved)
+        let notificationID = try #require(scheduler.scheduled.first)
+
+        scheduler.immediateOutcome = .failed("Scheduling unavailable")
+        let edited = await model.setReminder(taskID: taskID, date: original.addingTimeInterval(1800))
+        let stored = await dependencies.localStore.load(mode: .sample)
+        #expect(edited == .rejected("Scheduling unavailable"))
+        #expect(model.reminderDate(for: taskID) == original)
+        #expect(stored.reminders[taskID] == original)
+        #expect(stored.reminderNotificationIDs?[taskID] == notificationID)
+        #expect(scheduler.cancelled.isEmpty)
+    }
+
+    @MainActor
+    @Test func failedLocalClearKeepsStoredDataAndNotification() async throws {
+        let scheduler = TestReminderScheduler()
+        scheduler.immediateOutcome = .scheduled
+        let dependencies = try testDependencies(scheduler: scheduler, fileManager: RemovalDeniedFileManager())
+        let model = AppModel(dependencies: dependencies)
+        await model.bootstrap()
+        #expect(await model.addLocalTask(title: "Keep this task", paperID: nil, paperTitle: nil, dueDate: nil) == nil)
+        let task = try #require(model.pendingTasks.first { $0.title == "Keep this task" })
+        let date = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded() + 3600)
+        #expect(await model.setReminder(taskID: task.id, date: date) == .saved)
+        let notificationID = try #require(scheduler.scheduled.first)
+
+        await model.clearLocalData()
+
+        let stored = await dependencies.localStore.load(mode: .sample)
+        #expect(model.pendingTasks.contains { $0.id == task.id })
+        #expect(model.reminderDate(for: task.id) == date)
+        #expect(stored.reminders[task.id] == date)
+        #expect(stored.reminderNotificationIDs?[task.id] == notificationID)
+        #expect(scheduler.cancelled.isEmpty)
+        #expect(model.toast?.style == .error)
+    }
+
+    @MainActor
     private func testDependencies(
         scheduler: TestReminderScheduler = TestReminderScheduler(),
-        calendar: RecordingCalendar = RecordingCalendar()
+        calendar: RecordingCalendar = RecordingCalendar(),
+        fileManager: FileManager = .default
     ) throws -> AppDependencies {
         let name = "altreview-tests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
-        return AppDependencies(localStore: LocalStore(baseDirectory: directory), reminderScheduler: scheduler, calendarExporter: calendar, defaults: defaults)
+        let store = LocalStore(baseDirectory: directory, fileManager: fileManager)
+        return AppDependencies(localStore: store, reminderScheduler: scheduler, calendarExporter: calendar, defaults: defaults)
+    }
+}
+
+private final class RemovalDeniedFileManager: FileManager, @unchecked Sendable {
+    override func removeItem(at _: URL) throws {
+        throw CocoaError(.fileWriteNoPermission)
     }
 }
 

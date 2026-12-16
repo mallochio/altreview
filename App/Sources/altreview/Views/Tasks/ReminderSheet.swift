@@ -120,16 +120,13 @@ struct ReminderSheet: View {
     private func save() async {
         await perform {
             switch await model.setReminder(taskID: task.id, date: date) {
-            case let .invalid(message):
+            case let .rejected(message):
                 error = message
                 AccessibilityNotification.Announcement(message).post()
-            case let .saved(.failed(message)):
-                model.showToast(message, style: .error)
-                dismiss()
-            case .saved(.permissionDenied):
+            case .savedWithoutNotification:
                 model.showToast("Reminder saved. Notifications are off in Settings.")
                 dismiss()
-            case .saved(.scheduled):
+            case .saved:
                 model.showToast("Reminder saved on this device", style: .success)
                 dismiss()
             }
