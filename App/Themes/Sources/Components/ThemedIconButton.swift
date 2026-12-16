@@ -63,7 +63,7 @@ public struct ThemedIconButton: View {
     /// Icon foreground for active and resting states.
     private var foreground: Color {
         switch theme {
-        case .margin: isActive ? theme.palette.accentText : theme.palette.textPrimary
+        case .margin: return isActive ? theme.palette.accentText : theme.palette.textPrimary
         case .nocturne:
             if isActive, fillsWhenActive { return theme.palette.accentForeground }
             return isActive ? theme.palette.accent : theme.palette.textPrimary
@@ -76,7 +76,7 @@ public struct ThemedIconButton: View {
     /// Icon button fill for active and resting states.
     private var background: Color {
         switch theme {
-        case .margin: theme.palette.surface.opacity(isActive ? 1 : 0.78)
+        case .margin: return theme.palette.surface.opacity(isActive ? 1 : 0.78)
         case .nocturne:
             if isActive, fillsWhenActive { return theme.palette.accent }
             return isActive ? theme.palette.accentSoft : theme.palette.surface
