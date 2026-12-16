@@ -2,6 +2,9 @@ import Foundation
 
 /// Synthetic venues and venue-specific submission forms.
 enum SampleVenueFixtures {
+    /// The reference time for fictional open submission windows in this session.
+    private static let startedAt = Date.now
+
     /// The four fictional venues.
     static let venues: [Venue] = [
         Venue(
@@ -10,7 +13,7 @@ enum SampleVenueFixtures {
             shortName: "MERIDIAN",
             groupID: "sample.meridian.2026",
             description: "A fictional conference for synthetic efficiency and systems papers.",
-            submissionDeadline: SampleDates.utc(2026, 3, 15, hour: 23, minute: 59),
+            submissionDeadline: startedAt.addingTimeInterval(14 * 86400),
             acceptsSubmissions: true
         ),
         Venue(
@@ -19,7 +22,7 @@ enum SampleVenueFixtures {
             shortName: "Cognition & Systems",
             groupID: "sample.cognition-systems.2026",
             description: "A fictional conference for synthetic agents, cognition, and systems work.",
-            submissionDeadline: SampleDates.utc(2026, 4, 1, hour: 23, minute: 59),
+            submissionDeadline: startedAt.addingTimeInterval(30 * 86400),
             acceptsSubmissions: true
         ),
         Venue(

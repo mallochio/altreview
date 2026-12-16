@@ -12,7 +12,7 @@ extension AppModel {
         let request = "\(key).\(UUID().uuidString)"
         pendingReminderRequests[key] = request
         let outcome = await dependencies.reminderScheduler.scheduleReminder(identifier: request, date: date)
-        await waitForReminderCommit()
+        await waitForLocalCommit()
         let latest = pendingReminderRequests[key] == request
         if latest { pendingReminderRequests[key] = nil }
         guard latest, revision == modeRevision, !isClearingData else {
@@ -31,15 +31,10 @@ extension AppModel {
     /// Removes a reminder and cancels its local notification.
     func removeReminder(taskID: String) async -> Bool {
         let revision = modeRevision
-        await waitForReminderCommit()
+        await waitForLocalCommit()
         guard revision == modeRevision, !isClearingData else { return false }
         pendingReminderRequests[reminderIdentifier(for: taskID)] = nil
         return await commitReminder(taskID: taskID, date: nil, notificationID: nil)
-    }
-
-    /// Waits for the final reminder write without blocking pending permission prompts.
-    func waitForReminderCommit() async {
-        while let reminderCommit { _ = await reminderCommit.value }
     }
 
     /// Returns the notification ID, including the deterministic ID from earlier app data.
@@ -54,21 +49,9 @@ extension AppModel {
         updated.reminders[taskID] = date
         if updated.reminderNotificationIDs == nil { updated.reminderNotificationIDs = [:] }
         updated.reminderNotificationIDs?[taskID] = notificationID
-        let commit = Task {
-            defer { reminderCommit = nil }
-            do {
-                try await dependencies.localStore.save(updated, mode: mode)
-            } catch {
-                return false
-            }
-            localState.reminders[taskID] = date
-            if localState.reminderNotificationIDs == nil { localState.reminderNotificationIDs = [:] }
-            localState.reminderNotificationIDs?[taskID] = notificationID
-            if let previousID { dependencies.reminderScheduler.cancelReminder(identifier: previousID) }
-            return true
-        }
-        reminderCommit = commit
-        return await commit.value
+        return await beginLocalCommit(updated) { [scheduler = dependencies.reminderScheduler] in
+            if let previousID { scheduler.cancelReminder(identifier: previousID) }
+        }.value
     }
 
     /// Exports the task deadline to the calendar, using the reminder if it has no deadline.

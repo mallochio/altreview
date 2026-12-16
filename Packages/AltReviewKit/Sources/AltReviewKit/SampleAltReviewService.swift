@@ -51,7 +51,7 @@ actor SampleAltReviewService: AltReviewService {
             throw AltReviewError.invalidInput("Limit must be positive.")
         }
         let offset = try cursorOffset(query.cursor)
-        let filtered = filteredPapers(query)
+        let filtered = query.filterLocalPapers(SamplePaperFixtures.papers)
         let start = min(offset, filtered.count)
         let end = min(start + query.limit, filtered.count)
         let items = Array(filtered[start ..< end])
@@ -182,44 +182,6 @@ actor SampleAltReviewService: AltReviewService {
             idempotencyKey: makeKey(),
             id: "preview-\(makeID())"
         )
-    }
-
-    /// Filters sample papers deterministically.
-    private func filteredPapers(_ query: FeedQuery) -> [Paper] {
-        let search = query.searchText?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased() ?? ""
-        let topic = query.topic?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased() ?? ""
-        return SamplePaperFixtures.papers.filter { paper in
-            if let venueID = query.venueID, !venueID.isEmpty, paper.venueID != venueID {
-                return false
-            }
-            if !topic.isEmpty, topic != "all", !matchesTopic(paper, topic: topic) {
-                return false
-            }
-            if !search.isEmpty, !matchesSearch(paper, term: search) {
-                return false
-            }
-            return true
-        }
-    }
-
-    /// Returns whether a paper matches a topic or keyword.
-    private func matchesTopic(_ paper: Paper, topic: String) -> Bool {
-        if paper.editorial?.topic.lowercased() == topic {
-            return true
-        }
-        return paper.keywords.contains { $0.lowercased() == topic }
-    }
-
-    /// Returns whether a paper matches search text.
-    private func matchesSearch(_ paper: Paper, term: String) -> Bool {
-        let fields = [paper.title, paper.abstract, paper.venue, paper.editorial?.gist ?? ""]
-            + paper.authors
-            + paper.keywords
-        return fields.contains { $0.lowercased().contains(term) }
     }
 
     /// Parses a cursor into a non-negative offset.

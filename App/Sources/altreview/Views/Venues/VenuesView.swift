@@ -52,8 +52,7 @@ struct VenuesView: View {
             }
             AppButton(title: model.selectedVenue?.id == venue.id ? "View selected papers" : "View papers", style: .secondary) {
                 Task {
-                    await model.selectVenue(venue.id)
-                    dismiss()
+                    if await model.selectVenue(venue.id) { dismiss() }
                 }
             }
             if venue.acceptsSubmissions {

@@ -24,16 +24,6 @@ struct WriteConfirmationSheet: View {
     /// Whether a new preview is required before retrying.
     @State private var needsNewPreview = false
 
-    /// Whether the preview has expired.
-    private var isExpired: Bool {
-        preview.expiresAt <= Date()
-    }
-
-    /// The confirmation dialog title.
-    private var confirmTitle: String {
-        preview.isMock ? "Confirm mock \(kindLabel)?" : "Confirm \(kindLabel)?"
-    }
-
     /// The confirm button label.
     private var confirmButtonLabel: String {
         switch preview.kind {
@@ -76,7 +66,7 @@ struct WriteConfirmationSheet: View {
         .background(theme.palette.sheetBackground.ignoresSafeArea())
         .interactiveDismissDisabled(isSubmitting)
         .confirmationDialog(
-            confirmTitle,
+            preview.isMock ? "Confirm mock \(kindLabel)?" : "Confirm \(kindLabel)?",
             isPresented: $showConfirmDialog,
             titleVisibility: .visible
         ) {
@@ -130,7 +120,9 @@ struct WriteConfirmationSheet: View {
                 .padding(.horizontal, theme.layout.contentInset)
                 .padding(.bottom, 24)
             }
-            footer
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                footer(isExpired: preview.expiresAt <= context.date)
+            }
         }
     }
 
@@ -247,12 +239,12 @@ struct WriteConfirmationSheet: View {
     }
 
     /// The confirm or close footer.
-    private var footer: some View {
+    private func footer(isExpired: Bool) -> some View {
         VStack(spacing: 8) {
             Rectangle()
                 .fill(theme.palette.line)
                 .frame(height: 1)
-            if needsNewPreview || isExpired {
+            if needsNewPreview || isExpired, !isSubmitting {
                 AppButton(title: "Close and prepare again", style: .secondary) {
                     dismiss()
                 }
@@ -263,7 +255,7 @@ struct WriteConfirmationSheet: View {
                     isLoading: isSubmitting,
                     isEnabled: !isSubmitting
                 ) {
-                    showConfirmDialog = true
+                    if canConfirm() { showConfirmDialog = true }
                 }
             }
             Text(preview.isMock ? "Sample mode: confirmation creates a local mock receipt only." : "Confirmation sends the action to OpenReview.")
@@ -279,19 +271,25 @@ struct WriteConfirmationSheet: View {
 
     /// Confirms the preview once, blocking duplicate taps and preserving errors.
     private func confirm() async {
-        guard !isSubmitting, !isExpired else {
-            return
-        }
+        guard canConfirm() else { return }
         isSubmitting = true
         defer { isSubmitting = false }
         errorMessage = nil
         do {
             receipt = try await confirmAction(preview)
-        } catch let error as AltReviewError {
-            errorMessage = model.message(for: error)
-            needsNewPreview = error == .confirmationInvalid || error == .previewExpired
         } catch {
             errorMessage = model.message(for: error)
+            let failure = error as? AltReviewError
+            needsNewPreview = failure == .confirmationInvalid || failure == .previewExpired
         }
+    }
+
+    /// Rechecks expiry immediately before either confirmation step.
+    private func canConfirm() -> Bool {
+        guard !isSubmitting, !needsNewPreview else { return false }
+        guard preview.expiresAt <= .now else { return true }
+        needsNewPreview = true
+        errorMessage = model.message(for: AltReviewError.previewExpired)
+        return false
     }
 }

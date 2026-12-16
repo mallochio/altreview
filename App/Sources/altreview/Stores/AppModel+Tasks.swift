@@ -60,15 +60,18 @@ extension AppModel {
             return await completeLiveAssignment(task)
         }
         let target = !task.isCompleted
-        if task.source == .local {
-            if let index = localState.localTasks.firstIndex(where: { $0.id == task.id }) {
-                localState.localTasks[index].isCompleted = target
+        guard await updateLocalState({ state in
+            if task.source == .local {
+                if let index = state.localTasks.firstIndex(where: { $0.id == task.id }) {
+                    state.localTasks[index].isCompleted = target
+                }
+            } else {
+                state.taskCompletionOverrides[task.id] = target
             }
-        } else {
-            localState.taskCompletionOverrides[task.id] = target
+        }) else {
+            return .failed("Couldn't update the task. Try again.")
         }
         tasks = mergedTasks()
-        await persist()
         showToast(target ? "Task completed" : "Task reopened", style: target ? .success : .info)
         return .updated
     }
@@ -97,9 +100,10 @@ extension AppModel {
             source: .local,
             isCompleted: false
         )
-        localState.localTasks.append(task)
+        guard await updateLocalState({ $0.localTasks.append(task) }) else {
+            return "Couldn't add the task. Try again."
+        }
         tasks = mergedTasks()
-        await persist()
         return nil
     }
 
@@ -120,7 +124,6 @@ extension AppModel {
         }
         Set(identifiers).forEach { dependencies.reminderScheduler.cancelReminder(identifier: $0) }
         localState = LocalState()
-        selectedVenueID = nil
         savedOnly = false
         tasks = mergedTasks()
         await loadActiveMode()

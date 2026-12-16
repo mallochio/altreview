@@ -39,7 +39,7 @@ final class AppModel {
     /// A user-facing venue error message.
     var venuesError: String?
     /// The venue selected to filter the feed.
-    var selectedVenueID: String?
+    var selectedVenueID: String? { localState.selectedVenueID }
     /// Merged sample, local, and live tasks for the active mode.
     var tasks: [TaskItem] = []
     /// A user-facing task error message.
@@ -70,8 +70,8 @@ final class AppModel {
     var isClearingData = false
     /// The latest pending schedule for each namespaced task.
     var pendingReminderRequests: [String: String] = [:]
-    /// Serializes the final disk commit of a reminder with other local saves.
-    var reminderCommit: Task<Bool, Never>?
+    /// The active local state write, if any.
+    private var localCommit: Task<Bool, Never>?
     /// Idempotency keys currently being confirmed.
     var inFlightConfirmations: Set<String> = []
     /// Task that dismisses the current toast.
@@ -107,7 +107,6 @@ final class AppModel {
         let stored = await dependencies.localStore.load(mode: mode)
         guard revision == modeRevision else { return }
         localState = stored
-        selectedVenueID = localState.selectedVenueID
         let matrix = await service.capabilities()
         guard revision == modeRevision else { return }
         capabilities = matrix
@@ -120,7 +119,7 @@ final class AppModel {
 
     /// Switches between sample and live modes with separate state.
     func switchMode(to newMode: AppMode) async {
-        await waitForReminderCommit()
+        await waitForLocalCommit()
         guard newMode != mode, !isClearingData else {
             return
         }
@@ -133,7 +132,7 @@ final class AppModel {
 
     /// Erases persisted data before invalidating the old session.
     func clearActiveNamespace() async throws -> LocalState {
-        await waitForReminderCommit()
+        await waitForLocalCommit()
         guard inFlightConfirmations.isEmpty else { throw AltReviewError.duplicateRequest }
         let erased = try await dependencies.localStore.clear(mode: mode)
         if mode == .sample {
@@ -169,12 +168,36 @@ final class AppModel {
         capabilities?.isSupported(feature) ?? false
     }
 
-    /// Persists the active mode's local state.
-    func persist() async {
+    /// Applies a local state change only after it has been saved successfully.
+    func updateLocalState(_ change: (inout LocalState) -> Void) async -> Bool {
         let revision = modeRevision
-        await waitForReminderCommit()
-        guard revision == modeRevision, !isClearingData else { return }
-        try? await dependencies.localStore.save(localState, mode: mode)
+        await waitForLocalCommit()
+        guard revision == modeRevision, !isClearingData else { return false }
+        var updated = localState
+        change(&updated)
+        return await beginLocalCommit(updated).value
+    }
+
+    /// Waits for disk writes without waiting for OS permission prompts.
+    func waitForLocalCommit() async {
+        while let localCommit { _ = await localCommit.value }
+    }
+
+    /// Starts a write after the caller has waited for any previous commit.
+    func beginLocalCommit(_ updated: LocalState, afterCommit: @escaping () -> Void = {}) -> Task<Bool, Never> {
+        let commit = Task {
+            defer { localCommit = nil }
+            do {
+                try await dependencies.localStore.save(updated, mode: mode)
+            } catch {
+                return false
+            }
+            localState = updated
+            afterCommit()
+            return true
+        }
+        localCommit = commit
+        return commit
     }
 
     /// Converts an error into a user-facing message.
@@ -199,7 +222,6 @@ final class AppModel {
         searchText = ""
         selectedTopic = "All"
         savedOnly = false
-        selectedVenueID = nil
         venues = []
         venuesError = nil
         tasks = []

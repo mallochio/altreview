@@ -4,15 +4,9 @@ import Foundation
 extension AppModel {
     /// Papers shown by the feed for the active filters.
     var displayedPapers: [Paper] {
-        if savedOnly {
-            return savedPapers
-        }
-        return papers
-    }
-
-    /// Saved papers sorted by title.
-    var savedPapers: [Paper] {
-        localState.savedPaperIDs.compactMap { paperCache[$0] }
+        guard savedOnly else { return papers }
+        let saved = localState.savedPaperIDs.compactMap { paperCache[$0] }
+        return makeQuery(cursor: nil).filterLocalPapers(saved)
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
 
@@ -108,28 +102,31 @@ extension AppModel {
         searchText = ""
         selectedTopic = "All"
         savedOnly = false
-        await selectVenue(nil)
+        if await !selectVenue(nil) { await reloadFeed() }
     }
 
     /// Selects a venue filter, persists it, and reloads the feed.
-    func selectVenue(_ venueID: String?) async {
-        selectedVenueID = venueID
-        localState.selectedVenueID = venueID
-        await persist()
+    @discardableResult
+    func selectVenue(_ venueID: String?) async -> Bool {
+        guard await updateLocalState({ $0.selectedVenueID = venueID }) else {
+            showToast("Couldn't save the conference filter. Try again.", style: .error)
+            return false
+        }
         await reloadFeed()
+        return true
     }
 
     /// Toggles the local bookmark for a paper.
     func toggleSaved(_ paper: Paper) async {
         paperCache[paper.id] = paper
-        if localState.savedPaperIDs.contains(paper.id) {
-            localState.savedPaperIDs.remove(paper.id)
-            showToast("Removed from saved")
-        } else {
-            localState.savedPaperIDs.insert(paper.id)
-            showToast("Saved for later", style: .success)
+        guard await updateLocalState({ state in
+            if state.savedPaperIDs.remove(paper.id) == nil { state.savedPaperIDs.insert(paper.id) }
+        }) else {
+            showToast("Couldn't update saved papers. Try again.", style: .error)
+            return
         }
-        await persist()
+        let saved = isSaved(paper)
+        showToast(saved ? "Saved for later" : "Removed from saved", style: saved ? .success : .info)
     }
 
     /// Loads a paper by identifier, using the cache when possible.

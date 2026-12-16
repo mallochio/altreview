@@ -129,6 +129,20 @@ public struct FeedQuery: Equatable, Sendable {
         self.limit = limit
         self.cursor = cursor
     }
+
+    /// Applies feed filters to papers already available on the device, ignoring pagination.
+    public func filterLocalPapers(_ papers: [Paper]) -> [Paper] {
+        let search = searchText?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        let topic = topic?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        return papers.filter { paper in
+            if let venueID, !venueID.isEmpty, paper.venueID != venueID { return false }
+            if !topic.isEmpty, topic != "all", paper.editorial?.topic.lowercased() != topic,
+               !paper.keywords.contains(where: { $0.lowercased() == topic }) { return false }
+            if search.isEmpty { return true }
+            let fields = [paper.title, paper.abstract, paper.venue, paper.editorial?.gist ?? ""] + paper.authors + paper.keywords
+            return fields.contains { $0.lowercased().contains(search) }
+        }
+    }
 }
 
 /// A page of results with an optional total and next cursor.
