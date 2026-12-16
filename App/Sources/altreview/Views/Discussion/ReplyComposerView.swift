@@ -35,6 +35,8 @@ struct ReplyComposerView: View {
     @State private var validationMessage: String?
     /// The prepared preview sheet item.
     @State private var preview: WritePreview?
+    /// Whether the current draft has already been recorded.
+    @State private var didConfirm = false
 
     /// The trimmed reply body.
     private var trimmedBody: String {
@@ -73,18 +75,11 @@ struct ReplyComposerView: View {
         .task {
             await loadAudiences()
         }
-        .sheet(item: $preview) { preview in
-            WriteConfirmationSheet(
-                preview: preview,
-                confirmAction: { try await model.confirmReply($0) },
-                onComplete: { _ in
-                    onConfirmed()
-                    dismiss()
-                }
-            )
-            .environment(model)
-            .theme(theme)
-        }
+        .sheet(item: $preview, onDismiss: { if didConfirm { dismiss() } }, content: { preview in
+            WriteConfirmationSheet(preview: preview, confirmAction: confirm)
+                .environment(model)
+                .theme(theme)
+        })
         .onChange(of: errorMessage) { _, newValue in
             if let newValue {
                 AccessibilityNotification.Announcement("Error: \(newValue)").post()
@@ -95,6 +90,14 @@ struct ReplyComposerView: View {
                 AccessibilityNotification.Announcement("Error: \(newValue)").post()
             }
         }
+    }
+
+    /// Refreshes the thread on success before any receipt dismissal.
+    private func confirm(_ preview: WritePreview) async throws -> WriteReceipt {
+        let receipt = try await model.confirmReply(preview)
+        didConfirm = true
+        onConfirmed()
+        return receipt
     }
 
     /// The sheet title based on the reply target.
@@ -268,6 +271,7 @@ struct ReplyComposerView: View {
 
     /// Validates the draft and prepares a preview without sending anything.
     private func preparePreview() async {
+        guard !didConfirm, !isPreparing else { return }
         errorMessage = nil
         let trimmed = trimmedBody
         if trimmed.isEmpty {
@@ -280,6 +284,7 @@ struct ReplyComposerView: View {
         }
         validationMessage = nil
         isPreparing = true
+        defer { isPreparing = false }
         do {
             preview = try await model.prepareReply(
                 paper: paper,
@@ -287,10 +292,8 @@ struct ReplyComposerView: View {
                 body: trimmed,
                 audience: audience
             )
-            isPreparing = false
         } catch {
             errorMessage = model.message(for: error)
-            isPreparing = false
         }
     }
 }

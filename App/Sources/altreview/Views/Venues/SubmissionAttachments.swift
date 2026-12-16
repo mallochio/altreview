@@ -81,6 +81,12 @@ struct SubmissionAttachments: View {
         let data = try handle.read(upToCount: limit + 1) ?? Data()
         guard data.count <= limit else { throw AltReviewError.payloadTooLarge(limitBytes: limit) }
         let type = UTType(filenameExtension: ext)?.preferredMIMEType ?? "application/octet-stream"
-        return DraftAttachment(fileName: url.lastPathComponent, contentType: type, byteCount: data.count, data: data)
+        return DraftAttachment(
+            fileName: url.lastPathComponent,
+            contentType: type,
+            byteCount: data.count,
+            data: data,
+            requirementID: requirement.id
+        )
     }
 }

@@ -18,11 +18,12 @@ enum AttachmentValidator {
             try validate(attachment: attachment, requirement: requirements[index])
         }
         try validateRequired(requirements: requirements, indices: indices)
-        return attachments.map {
+        return zip(attachments, indices).map { attachment, index in
             PreviewAttachment(
-                name: $0.fileName,
-                byteCount: $0.data.count,
-                contentType: $0.contentType
+                name: attachment.fileName,
+                byteCount: attachment.data.count,
+                contentType: attachment.contentType,
+                requirementLabel: requirements[index].label
             )
         }
     }
@@ -49,9 +50,8 @@ enum AttachmentValidator {
         var used = Array(repeating: 0, count: requirements.count)
         var indices: [Int] = []
         for attachment in attachments {
-            let ext = fileExtension(attachment.fileName)
             let candidate = candidateIndex(
-                for: ext,
+                for: attachment,
                 requirements: requirements,
                 used: used
             )
@@ -70,12 +70,14 @@ enum AttachmentValidator {
 
     /// Finds the first matching requirement with remaining capacity.
     private static func candidateIndex(
-        for ext: String,
+        for attachment: DraftAttachment,
         requirements: [AttachmentRequirement],
         used: [Int]
     ) -> (matched: Bool, index: Int?) {
+        let ext = fileExtension(attachment.fileName)
         var matched = false
         for (index, requirement) in requirements.enumerated() {
+            if let requiredID = attachment.requirementID, requirement.id != requiredID { continue }
             let allowed = requirement.allowedExtensions.contains {
                 $0.lowercased() == ext
             }

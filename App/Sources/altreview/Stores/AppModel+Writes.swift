@@ -54,9 +54,12 @@ extension AppModel {
 
     /// Confirms a prepared live task completion.
     func confirmTaskCompletion(_ preview: WritePreview) async throws -> WriteReceipt {
-        try await confirm(preview) { preview in
+        let revision = modeRevision
+        let receipt = try await confirm(preview) { preview in
             try await self.service.confirmTaskCompletion(preview)
         }
+        if revision == modeRevision { await loadTasks() }
+        return receipt
     }
 
     /// Loads bounded PDF bytes for a paper.
@@ -70,7 +73,7 @@ extension AppModel {
         operation: @escaping (WritePreview) async throws -> WriteReceipt
     ) async throws -> WriteReceipt {
         let key = preview.idempotencyKey
-        guard !inFlightConfirmations.contains(key) else {
+        guard !isClearingData, !inFlightConfirmations.contains(key) else {
             throw AltReviewError.duplicateRequest
         }
         inFlightConfirmations.insert(key)

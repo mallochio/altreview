@@ -17,6 +17,8 @@ struct ReminderSheet: View {
     @State private var error: String?
     /// Whether an action is in progress.
     @State private var isWorking = false
+    /// The generated calendar file ready to share.
+    @State private var export: ICSExportSheet.Export?
 
     /// Whether an existing date is available to export or remove.
     private var hasReminder: Bool { model.reminderDate(for: task.id) != nil }
@@ -29,6 +31,9 @@ struct ReminderSheet: View {
         }
         .background(theme.palette.sheetBackground.ignoresSafeArea())
         .onAppear { date = model.reminderDate(for: task.id) ?? ReminderDates.inThreeHours() }
+        .sheet(item: $export) { file in
+            ICSExportSheet(url: file.url)
+        }
     }
 
     /// The reminder context, time and actions.
@@ -45,6 +50,11 @@ struct ReminderSheet: View {
             Text("This reminder stays on this device. Notifications say “altreview reminder” without paper or task details.")
                 .font(theme.typography.footnote)
                 .foregroundStyle(theme.palette.textSecondary)
+            if hasReminder, let deadline = task.dueDate {
+                Text("Calendar export uses the task deadline: \(deadline.formatted(date: .abbreviated, time: .shortened)).")
+                    .font(theme.typography.footnote)
+                    .foregroundStyle(theme.palette.textSecondary)
+            }
             actions
         }
         .foregroundStyle(theme.palette.textPrimary)
@@ -87,10 +97,20 @@ struct ReminderSheet: View {
                 AppButton(title: "Add to Calendar", style: .secondary, isEnabled: !isWorking) {
                     Task { await perform { await model.showCalendarResult(taskID: task.id) } }
                 }
+                AppButton(title: "Export .ics", style: .secondary, isEnabled: !isWorking) {
+                    Task { await exportFile() }
+                }
                 AppButton(title: "Remove reminder", style: .destructive, isEnabled: !isWorking) {
                     Task { await remove() }
                 }
             }
+        }
+    }
+
+    /// Prepares the current task's private calendar file for sharing.
+    private func exportFile() async {
+        await perform {
+            if let url = await model.exportICS(taskID: task.id) { export = .init(url: url) }
         }
     }
 

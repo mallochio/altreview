@@ -7,8 +7,6 @@ struct WriteConfirmationSheet: View {
     let preview: WritePreview
     /// Confirms the preview against the service.
     let confirmAction: (WritePreview) async throws -> WriteReceipt
-    /// Called when the reader finishes with the receipt.
-    let onComplete: (WriteReceipt) -> Void
     /// The active theme.
     @Environment(\.theme) private var theme
     /// The shared application model.
@@ -70,15 +68,13 @@ struct WriteConfirmationSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             if let receipt {
-                WriteReceiptView(receipt: receipt) {
-                    onComplete(receipt)
-                    dismiss()
-                }
+                WriteReceiptView(receipt: receipt) { dismiss() }
             } else {
                 previewView
             }
         }
         .background(theme.palette.sheetBackground.ignoresSafeArea())
+        .interactiveDismissDisabled(isSubmitting)
         .confirmationDialog(
             confirmTitle,
             isPresented: $showConfirmDialog,
@@ -104,7 +100,7 @@ struct WriteConfirmationSheet: View {
     private var previewView: some View {
         VStack(spacing: 0) {
             SheetHeaderView(title: preview.title) {
-                dismiss()
+                if !isSubmitting { dismiss() }
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -201,7 +197,7 @@ struct WriteConfirmationSheet: View {
                         .font(theme.typography.meta)
                         .foregroundStyle(theme.palette.textMuted)
                         .textCase(.uppercase)
-                    Text(SafeContent.plainText(field.value))
+                    Text(verbatim: SafeContent.literalText(field.value))
                         .font(theme.typography.body)
                         .foregroundStyle(theme.palette.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -219,11 +215,18 @@ struct WriteConfirmationSheet: View {
                 .foregroundStyle(theme.palette.textPrimary)
             ForEach(Array(preview.attachments.enumerated()), id: \.offset) { _, attachment in
                 AttachmentRowView(
-                    name: SafeContent.plainText(attachment.name),
-                    detail: "\(attachment.contentType) · \(ByteCountFormatter.string(fromByteCount: Int64(attachment.byteCount), countStyle: .file))"
+                    name: SafeContent.literalText(attachment.name),
+                    detail: attachmentDetail(attachment)
                 )
             }
         }
+    }
+
+    /// Identifies the selected slot as well as the file type and size.
+    private func attachmentDetail(_ attachment: PreviewAttachment) -> String {
+        let size = ByteCountFormatter.string(fromByteCount: Int64(attachment.byteCount), countStyle: .file)
+        return [attachment.requirementLabel, attachment.contentType, size].compactMap(\.self)
+            .map { SafeContent.literalText($0) }.joined(separator: " · ")
     }
 
     /// Warnings shown before confirmation.

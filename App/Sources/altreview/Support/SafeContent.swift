@@ -11,16 +11,24 @@ enum SafeContent {
     static func plainText(_ input: String, limit: Int = displayLimit) -> String {
         let capped = String(input.prefix(inputLimit))
         let withoutTags = strippingTags(from: capped)
-        let cleaned = withoutTags.unicodeScalars.filter { scalar in
-            scalar == "\n" || scalar == "\t" || !CharacterSet.controlCharacters.contains(scalar)
-        }
-        let joined = String(String.UnicodeScalarView(cleaned))
-        let normalized = joined
-            .replacingOccurrences(of: "\r\n", with: "\n")
-            .replacingOccurrences(of: "\t", with: " ")
+        let normalized = withoutControlCharacters(withoutTags).replacingOccurrences(of: "\t", with: " ")
         let collapsed = collapseNewlines(in: normalized)
         let trimmed = collapsed.trimmingCharacters(in: .whitespacesAndNewlines)
         return truncate(trimmed, limit: limit)
+    }
+
+    /// Keeps draft markup literal so the preview shows what was entered.
+    static func literalText(_ input: String) -> String {
+        truncate(withoutControlCharacters(String(input.prefix(inputLimit))), limit: displayLimit)
+    }
+
+    /// Removes unsafe control characters while preserving line breaks and tabs.
+    private static func withoutControlCharacters(_ input: String) -> String {
+        let normalized = input.replacingOccurrences(of: "\r\n", with: "\n")
+        let cleaned = normalized.unicodeScalars.filter { scalar in
+            scalar == "\n" || scalar == "\t" || !CharacterSet.controlCharacters.contains(scalar)
+        }
+        return String(String.UnicodeScalarView(cleaned))
     }
 
     /// Parses safe inline Markdown for display without interpreting HTML.

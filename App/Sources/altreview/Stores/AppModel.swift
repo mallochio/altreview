@@ -64,6 +64,10 @@ final class AppModel {
     var baseTasks: [TaskItem] = []
     /// Request token used to ignore stale feed responses.
     var feedRequestToken = UUID()
+    /// Identifies the current mode session, including returns to a previous mode.
+    private(set) var modeRevision = UUID()
+    /// Whether the active namespace is being cleared.
+    var isClearingData = false
     /// Idempotency keys currently being confirmed.
     var inFlightConfirmations: Set<String> = []
     /// Task that dismisses the current toast.
@@ -95,17 +99,24 @@ final class AppModel {
 
     /// Reloads local state, capabilities, feed, venues, and tasks for the mode.
     func loadActiveMode() async {
-        localState = await dependencies.localStore.load(mode: mode)
+        let revision = modeRevision
+        let stored = await dependencies.localStore.load(mode: mode)
+        guard revision == modeRevision else { return }
+        localState = stored
         selectedVenueID = localState.selectedVenueID
-        capabilities = await service.capabilities()
+        let matrix = await service.capabilities()
+        guard revision == modeRevision else { return }
+        capabilities = matrix
         await reloadFeed()
+        guard revision == modeRevision else { return }
         await loadVenues()
+        guard revision == modeRevision else { return }
         await loadTasks()
     }
 
     /// Switches between sample and live modes with separate state.
     func switchMode(to newMode: AppMode) async {
-        guard newMode != mode else {
+        guard newMode != mode, !isClearingData else {
             return
         }
         mode = newMode
@@ -115,12 +126,16 @@ final class AppModel {
         await loadActiveMode()
     }
 
-    /// Clears confirmed sample replies and refreshes the service's in-memory discussion state.
-    func clearSampleReplies() async throws {
-        guard mode == .sample else { return }
+    /// Clears sample replies and invalidates operations that started before the clear.
+    func invalidateClearedSession() async throws {
         guard inFlightConfirmations.isEmpty else { throw AltReviewError.duplicateRequest }
-        try await dependencies.localStore.clearSampleReplies()
-        service = dependencies.makeService(mode: .sample)
+        if mode == .sample {
+            try await dependencies.localStore.clearSampleReplies()
+            service = dependencies.makeService(mode: .sample)
+        }
+        modeRevision = UUID()
+        tasksAreLoading = false
+        venuesAreLoading = false
     }
 
     /// Shows a transient toast that dismisses automatically.
@@ -162,7 +177,9 @@ final class AppModel {
 
     /// Resets transient UI state when the mode changes.
     private func resetForModeChange() {
+        modeRevision = UUID()
         feedRequestToken = UUID()
+        capabilities = nil
         papers = []
         paperCache = [:]
         feedError = nil

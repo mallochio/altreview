@@ -137,22 +137,27 @@ extension AppModel {
         if let cached = paperCache[id] {
             return cached
         }
+        let revision = modeRevision
         let paper = try await service.paper(id: id)
+        guard revision == modeRevision else { throw CancellationError() }
         paperCache[paper.id] = paper
         return paper
     }
 
     /// Loads venues for the active service.
     func loadVenues() async {
+        let revision = modeRevision
         venuesAreLoading = true
         venuesError = nil
+        defer { if revision == modeRevision { venuesAreLoading = false } }
         do {
-            venues = try await service.venues()
-            venuesAreLoading = false
+            let loaded = try await service.venues()
+            guard revision == modeRevision else { return }
+            venues = loaded
         } catch {
+            guard revision == modeRevision else { return }
             venues = []
             venuesError = message(for: error)
-            venuesAreLoading = false
         }
     }
 
@@ -177,10 +182,10 @@ extension AppModel {
 
     /// Fetches saved papers that are not cached yet.
     private func loadMissingSavedPapers() async {
+        let revision = modeRevision
         for id in localState.savedPaperIDs where paperCache[id] == nil {
-            if let paper = try? await service.paper(id: id) {
-                paperCache[paper.id] = paper
-            }
+            guard revision == modeRevision else { return }
+            _ = try? await loadPaper(id: id)
         }
     }
 }

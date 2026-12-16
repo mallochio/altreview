@@ -6,11 +6,11 @@ enum ICSExporter {
     static let summary = "altreview reminder"
 
     /// Builds an ICS document with a one-hour event and 15-minute display alarm.
-    static func icsString(taskID: String, date: Date, now: Date = Date()) -> String {
+    static func icsString(exportID: UUID, date: Date, now: Date = Date()) -> String {
         let start = format(date)
         let end = format(date.addingTimeInterval(3600))
         let stamp = format(now)
-        let uid = "altreview-reminder-\(safeIdentifier(taskID))-\(Int(date.timeIntervalSince1970))@altreview.local"
+        let uid = "altreview-reminder-\(exportID.uuidString)-\(Int(date.timeIntervalSince1970))@altreview.local"
         return [
             "BEGIN:VCALENDAR",
             "VERSION:2.0",
@@ -34,26 +34,17 @@ enum ICSExporter {
     }
 
     /// Writes an ICS file to a temporary export directory and returns its URL.
-    static func writeFile(taskID: String, date: Date, directory: URL? = nil) throws -> URL {
+    static func writeFile(date: Date, directory: URL? = nil) throws -> URL {
         let defaultRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("altreview-exports", isDirectory: true)
         let root = directory ?? defaultRoot
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let name = "altreview-reminder-\(safeIdentifier(taskID)).ics"
+        let exportID = UUID()
+        let name = "altreview-reminder-\(exportID.uuidString).ics"
         let url = root.appendingPathComponent(name)
-        let data = Data(icsString(taskID: taskID, date: date).utf8)
+        let data = Data(icsString(exportID: exportID, date: date).utf8)
         try data.write(to: url, options: .atomic)
         return url
-    }
-
-    /// Keeps identifier characters that are safe in a filename and UID.
-    static func safeIdentifier(_ value: String) -> String {
-        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
-        let characters = value.unicodeScalars.map { scalar -> Character in
-            allowed.contains(scalar) ? Character(String(scalar)) : "-"
-        }
-        let cleaned = String(characters).trimmingCharacters(in: CharacterSet(charactersIn: "-"))
-        return cleaned.isEmpty ? "task" : String(cleaned.prefix(64))
     }
 
     /// Formats a date in UTC ICS form.

@@ -255,6 +255,7 @@ public struct AttachmentRequirement: Identifiable, Hashable, Codable, Sendable {
 
 public struct DraftAttachment: Identifiable, Hashable, Sendable {
     public let id: UUID
+    public let requirementID: String?
     public let fileName: String
     public let contentType: String
     public let byteCount: Int
@@ -307,6 +308,7 @@ public struct PreviewAttachment: Hashable, Codable, Sendable {
     public let name: String
     public let byteCount: Int
     public let contentType: String
+    public let requirementLabel: String?
 }
 
 public struct WritePreview: Identifiable, Hashable, Codable, Sendable {
@@ -547,10 +549,11 @@ keys supplied by the theme thread.
   write-only EventKit export of one event titled "altreview reminder" starting at the deadline and
   lasting one hour with a 15-minute display alarm and generic notes "altreview reminder"; and
   (b) a generated `.ics` file (`PRODID:-//altreview//Reader//EN`, UID
-  `altreview-reminder-<taskID>-<ts>@altreview.local`, one-hour `VEVENT`, `VALARM` display trigger
+  `altreview-reminder-<exportID>-<ts>@altreview.local`, one-hour `VEVENT`, `VALARM` display trigger
   `-PT15M`, SUMMARY and DESCRIPTION "altreview reminder", filename
-  `altreview-reminder-<taskID>.ics`) shared via the system share sheet. Neither path may include
-  paper, author, task, venue, or account details.
+  `altreview-reminder-<exportID>.ics`) shared via the system share sheet. Both start at the task's
+  deadline or, if it has no deadline, the saved reminder time. The file uses a fresh, opaque export
+  identifier. Neither path may include paper, author, task, venue, or account details.
 - Venues (conference selection): list of venues with deadline/accepting state; selecting a venue
   filters the feed by it; each venue with a form offers "Submit paper". Venues screen reachable
   from the Read header and from submission entry points. Empty/error/loading states.

@@ -84,7 +84,7 @@ extension SampleAltReviewService {
             isMock: true
         )
         let preview = makeSamplePreview(previewDraft)
-        await ledger.store(preview: preview, payload: .submission(draft, form: nil, readers: []))
+        await ledger.store(preview: preview, payload: .sampleSubmission)
         return preview
     }
 
@@ -99,7 +99,7 @@ extension SampleAltReviewService {
         case let .replayed(receipt):
             return receipt
         case let .execute(payload):
-            guard case .submission = payload else {
+            guard case .sampleSubmission = payload else {
                 await ledger.abort(preview: preview)
                 throw AltReviewError.confirmationInvalid
             }

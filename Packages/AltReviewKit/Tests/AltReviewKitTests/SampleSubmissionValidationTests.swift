@@ -99,6 +99,20 @@ struct SampleSubmissionValidationTests {
         )
     }
 
+    @Test("A supplementary PDF cannot satisfy the required manuscript slot")
+    func attachmentSlots() async throws {
+        let service = SampleAltReviewService()
+        var draft = cognitionDraft()
+        let supplement = attachment(name: "appendix.pdf", type: "application/pdf", requirementID: "supplementary")
+        draft.attachments = [supplement]
+        await expectInvalid(service, draft, message: "PDF is required.")
+
+        draft.attachments.append(attachment(name: "paper.pdf", type: "application/pdf", requirementID: "pdf"))
+        let preview = try await service.prepareSubmission(draft)
+        #expect(preview.attachments.map(\.requirementLabel) == ["Supplementary material", "PDF"])
+        #expect(preview.attachments.map(\.name) == ["appendix.pdf", "paper.pdf"])
+    }
+
     @Test("Inconsistent attachment byte count and unknown venues are rejected")
     func attachmentConsistency() async {
         let service = SampleAltReviewService()
@@ -135,13 +149,14 @@ struct SampleSubmissionValidationTests {
         )
     }
 
-    private func attachment(name: String, type: String) -> DraftAttachment {
+    private func attachment(name: String, type: String, requirementID: String? = nil) -> DraftAttachment {
         let data = Data("%PDF-1.4 synthetic".utf8)
         return DraftAttachment(
             fileName: name,
             contentType: type,
             byteCount: data.count,
-            data: data
+            data: data,
+            requirementID: requirementID
         )
     }
 

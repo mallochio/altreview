@@ -38,9 +38,7 @@ struct TasksView: View {
                 ICSExportSheet(url: file.url)
             }
             .sheet(item: $preview) { value in
-                WriteConfirmationSheet(preview: value, confirmAction: model.confirmTaskCompletion) { _ in
-                    Task { await model.loadTasks() }
-                }
+                WriteConfirmationSheet(preview: value, confirmAction: model.confirmTaskCompletion)
             }
     }
 

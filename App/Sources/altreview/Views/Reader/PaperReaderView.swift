@@ -109,17 +109,9 @@ struct PaperReaderView: View {
                 .theme(theme)
         }
         .sheet(item: $pendingTaskPreview) { preview in
-            WriteConfirmationSheet(
-                preview: preview,
-                confirmAction: { try await model.confirmTaskCompletion($0) },
-                onComplete: { _ in
-                    Task {
-                        await model.loadTasks()
-                    }
-                }
-            )
-            .environment(model)
-            .theme(theme)
+            WriteConfirmationSheet(preview: preview, confirmAction: model.confirmTaskCompletion)
+                .environment(model)
+                .theme(theme)
         }
         .alert("Unavailable", isPresented: $showGateAlert, presenting: gateMessage) { _ in
             Button("OK", role: .cancel) {}

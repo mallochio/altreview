@@ -3,13 +3,20 @@ import Foundation
 extension AppModel {
     /// Validates and stores a reminder, scheduling a local notification.
     func setReminder(taskID: String, date: Date) async -> ReminderSaveResult {
+        guard !isClearingData else { return .invalid("Local data is being cleared.") }
         if let error = ReminderDates.validationError(for: date) {
             return .invalid(error)
         }
+        let revision = modeRevision
+        let identifier = reminderIdentifier(for: taskID)
         let outcome = await dependencies.reminderScheduler.scheduleReminder(
-            identifier: reminderIdentifier(for: taskID),
+            identifier: identifier,
             date: date
         )
+        guard revision == modeRevision, !isClearingData else {
+            dependencies.reminderScheduler.cancelReminder(identifier: identifier)
+            return .invalid("The active data changed. Set the reminder again.")
+        }
         localState.reminders[taskID] = date
         await persist()
         return .saved(outcome)
@@ -22,9 +29,9 @@ extension AppModel {
         await persist()
     }
 
-    /// Exports the stored reminder to the system calendar.
+    /// Exports the task deadline to the calendar, using the reminder if it has no deadline.
     func exportCalendar(taskID: String) async -> CalendarExportOutcome? {
-        guard let date = localState.reminders[taskID] else {
+        guard let date = calendarDate(taskID: taskID) else {
             return nil
         }
         return await dependencies.calendarExporter.exportReminder(date: date)
@@ -40,17 +47,17 @@ extension AppModel {
         case let .failed(message):
             showToast(message, style: .error)
         case nil:
-            showToast("Save the reminder first")
+            showToast("Set a deadline or save a reminder first")
         }
     }
 
     /// Writes an ICS file for the stored reminder and returns its URL.
     func exportICS(taskID: String) async -> URL? {
-        guard let date = localState.reminders[taskID] else {
+        guard let date = calendarDate(taskID: taskID) else {
             return nil
         }
         do {
-            return try ICSExporter.writeFile(taskID: taskID, date: date)
+            return try ICSExporter.writeFile(date: date)
         } catch {
             showToast("Could not create the calendar file.", style: .error)
             return nil
@@ -59,7 +66,11 @@ extension AppModel {
 
     /// Builds a notification identifier namespaced by mode and task.
     func reminderIdentifier(for taskID: String) -> String {
-        let safeTask = ICSExporter.safeIdentifier(taskID)
-        return "altreview.\(mode.rawValue).reminder.\(safeTask)"
+        "altreview.\(mode.rawValue).reminder.\(taskID)"
+    }
+
+    /// Resolves the same calendar start date for both export formats.
+    private func calendarDate(taskID: String) -> Date? {
+        tasks.first { $0.id == taskID }?.dueDate ?? localState.reminders[taskID]
     }
 }

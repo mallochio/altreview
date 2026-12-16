@@ -74,6 +74,9 @@ struct ContentView: View {
             .navigationDestination(for: TasksRoute.self) { route in
                 tasksDestination(route)
             }
+            .navigationDestination(for: ReadRoute.self) { route in
+                readDestination(route)
+            }
         }
         .tabItem {
             Label("Tasks", systemImage: "checklist")

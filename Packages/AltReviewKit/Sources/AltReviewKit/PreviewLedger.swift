@@ -6,6 +6,8 @@ enum PreparedPayload: Sendable {
     case reply(ReplyDraft, invitation: ReplyInvitation?)
     /// A submission draft with an optional live form and readers.
     case submission(SubmissionDraft, form: VenueForm?, readers: [String])
+    /// A reviewed mock submission, with no file bytes needed for confirmation.
+    case sampleSubmission
     /// A task completion for the given task identifier.
     case taskCompletion(taskID: String)
 }
@@ -15,7 +17,7 @@ struct PreviewRecord: Sendable {
     /// The preview returned to the caller.
     let preview: WritePreview
     /// The payload needed to execute the confirmation.
-    let payload: PreparedPayload
+    var payload: PreparedPayload?
     /// Whether the single-use token was consumed.
     var isConsumed: Bool
 }
@@ -64,7 +66,7 @@ actor PreviewLedger {
         guard !inFlight.contains(preview.idempotencyKey) else {
             throw AltReviewError.duplicateRequest
         }
-        guard !record.isConsumed else {
+        guard !record.isConsumed, let payload = record.payload else {
             throw AltReviewError.confirmationInvalid
         }
         guard now <= record.preview.expiresAt else {
@@ -73,18 +75,23 @@ actor PreviewLedger {
         record.isConsumed = true
         records[preview.confirmationToken] = record
         inFlight.insert(preview.idempotencyKey)
-        return .execute(record.payload)
+        return .execute(payload)
     }
 
     /// Records a completed receipt and releases the in-flight key.
     func finish(preview: WritePreview, receipt: WriteReceipt) {
         receipts[receipt.idempotencyKey] = receipt
+        records[preview.confirmationToken]?.payload = nil
         inFlight.remove(preview.idempotencyKey)
     }
 
     /// Releases an in-flight key, allowing retry only for a known unapplied write.
     func abort(preview: WritePreview, allowRetry: Bool = false) {
-        if allowRetry { records[preview.confirmationToken]?.isConsumed = false }
+        if allowRetry {
+            records[preview.confirmationToken]?.isConsumed = false
+        } else {
+            records[preview.confirmationToken]?.payload = nil
+        }
         inFlight.remove(preview.idempotencyKey)
     }
 }

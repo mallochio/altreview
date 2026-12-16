@@ -45,9 +45,7 @@ struct SubmissionFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .task { await load() }
             .sheet(item: $preview, onDismiss: finishIfSubmitted) { value in
-                WriteConfirmationSheet(preview: value, confirmAction: confirm) { _ in
-                    submitted = true
-                }
+                WriteConfirmationSheet(preview: value, confirmAction: confirm)
             }
     }
 

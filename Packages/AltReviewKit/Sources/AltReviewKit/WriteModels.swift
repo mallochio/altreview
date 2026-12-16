@@ -3,7 +3,9 @@ import Foundation
 /// A local attachment selected for a draft submission.
 public struct DraftAttachment: Identifiable, Hashable, Sendable {
     /// The attachment identifier.
-    public let id: UUID
+    public let id = UUID()
+    /// The venue form slot selected for this file, when specified.
+    public let requirementID: String?
     /// The file name.
     public let fileName: String
     /// The declared content type.
@@ -15,17 +17,17 @@ public struct DraftAttachment: Identifiable, Hashable, Sendable {
 
     /// Creates a draft attachment.
     public init(
-        id: UUID = UUID(),
         fileName: String,
         contentType: String,
         byteCount: Int,
-        data: Data
+        data: Data,
+        requirementID: String? = nil
     ) {
-        self.id = id
         self.fileName = fileName
         self.contentType = contentType
         self.byteCount = byteCount
         self.data = data
+        self.requirementID = requirementID
     }
 }
 
@@ -99,12 +101,15 @@ public struct PreviewAttachment: Hashable, Codable, Sendable {
     public let byteCount: Int
     /// The content type.
     public let contentType: String
+    /// The venue form slot displayed alongside the file.
+    public let requirementLabel: String?
 
     /// Creates a preview attachment.
-    public init(name: String, byteCount: Int, contentType: String) {
+    public init(name: String, byteCount: Int, contentType: String, requirementLabel: String? = nil) {
         self.name = name
         self.byteCount = byteCount
         self.contentType = contentType
+        self.requirementLabel = requirementLabel
     }
 }
 

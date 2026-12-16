@@ -25,6 +25,7 @@ actor LocalStore {
 
     /// Loads state for a mode, returning an empty state when none exists.
     func load(mode: AppMode) -> LocalState {
+        try? prepareDirectory(for: mode)
         let url = fileURL(for: mode)
         guard let data = try? Data(contentsOf: url) else {
             return LocalState()
@@ -35,9 +36,8 @@ actor LocalStore {
     /// Saves state for a mode into its own namespace.
     func save(_ state: LocalState, mode: AppMode) {
         let url = fileURL(for: mode)
-        let directory = url.deletingLastPathComponent()
         do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try prepareDirectory(for: mode)
             let data = try encoder.encode(state)
             try data.write(to: url, options: .atomic)
         } catch {
@@ -48,6 +48,15 @@ actor LocalStore {
     /// Returns the namespace directory for a mode.
     nonisolated func namespaceDirectory(for mode: AppMode) -> URL {
         baseDirectory.appendingPathComponent(mode.rawValue, isDirectory: true)
+    }
+
+    /// Creates the mode namespace and keeps its contents out of device backups.
+    private func prepareDirectory(for mode: AppMode) throws {
+        var directory = namespaceDirectory(for: mode)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try directory.setResourceValues(values)
     }
 
     /// Returns the on-device file for confirmed sample replies.

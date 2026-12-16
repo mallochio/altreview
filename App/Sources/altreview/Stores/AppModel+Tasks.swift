@@ -34,27 +34,24 @@ extension AppModel {
 
     /// Loads service tasks and merges them with local state.
     func loadTasks() async {
+        let revision = modeRevision
         tasksAreLoading = true
         tasksError = nil
+        defer { if revision == modeRevision { tasksAreLoading = false } }
         do {
-            baseTasks = try await service.tasks()
-            tasks = mergedTasks()
-            tasksAreLoading = false
-        } catch let error as AltReviewError {
+            let loaded = try await service.tasks()
+            guard revision == modeRevision else { return }
+            baseTasks = loaded
+        } catch {
+            guard revision == modeRevision else { return }
             baseTasks = []
-            tasks = mergedTasks()
-            if case .capabilityUnavailable = error {
+            if case .capabilityUnavailable? = error as? AltReviewError {
                 tasksError = nil
             } else {
                 tasksError = message(for: error)
             }
-            tasksAreLoading = false
-        } catch {
-            baseTasks = []
-            tasks = mergedTasks()
-            tasksError = message(for: error)
-            tasksAreLoading = false
         }
+        tasks = mergedTasks()
     }
 
     /// Completes or reopens a task, gating live assignments.
@@ -108,8 +105,11 @@ extension AppModel {
 
     /// Clears local data and reminders for the active mode namespace.
     func clearLocalData() async {
+        guard !isClearingData else { return }
+        isClearingData = true
+        defer { isClearingData = false }
         do {
-            try await clearSampleReplies()
+            try await invalidateClearedSession()
         } catch {
             showToast("Couldn't clear local data. Try again.", style: .error)
             return
