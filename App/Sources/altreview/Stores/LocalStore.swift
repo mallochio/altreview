@@ -46,8 +46,22 @@ actor LocalStore {
     }
 
     /// Returns the namespace directory for a mode.
-    func namespaceDirectory(for mode: AppMode) -> URL {
+    nonisolated func namespaceDirectory(for mode: AppMode) -> URL {
         baseDirectory.appendingPathComponent(mode.rawValue, isDirectory: true)
+    }
+
+    /// Returns the on-device file for confirmed sample replies.
+    nonisolated var sampleRepliesFile: URL {
+        namespaceDirectory(for: .sample).appendingPathComponent("replies.json")
+    }
+
+    /// Discards confirmed replies when the reader clears Sample data.
+    func clearSampleReplies() throws {
+        do {
+            try FileManager.default.removeItem(at: sampleRepliesFile)
+        } catch CocoaError.fileNoSuchFile {
+            return
+        }
     }
 
     /// Returns the state file location for a mode.

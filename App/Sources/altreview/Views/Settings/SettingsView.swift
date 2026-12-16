@@ -38,7 +38,7 @@ struct SettingsView: View {
         .confirmationDialog("Clear \(model.mode.rawValue) data?", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Clear local data", role: .destructive) { Task { await clearLocalData() } }
         } message: {
-            Text("This removes bookmarks, local tasks, and reminders for this mode only.")
+            Text("This removes bookmarks, local tasks, reminders, and any sample replies for this mode only.")
         }
     }
 

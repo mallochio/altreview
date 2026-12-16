@@ -14,8 +14,14 @@ actor SampleAltReviewService: AltReviewService {
     let makeID: @Sendable () -> String
     /// The preview and confirmation ledger.
     let ledger = PreviewLedger()
+    /// Optional file for restoring confirmed sample discussions.
+    private let repliesFile: URL?
     /// Confirmed mock reply overlays keyed by forum identifier.
-    var discussionOverlays: [String: [CommentNode]] = [:]
+    private lazy var discussionOverlays: [String: [CommentNode]] = {
+        guard let repliesFile, let data = try? Data(contentsOf: repliesFile) else { return [:] }
+        return (try? JSONDecoder().decode([String: [CommentNode]].self, from: data)) ?? [:]
+    }()
+
     /// Confirmed sample task completion overlays keyed by task identifier.
     var taskOverlays: [String: Bool] = [:]
 
@@ -24,12 +30,14 @@ actor SampleAltReviewService: AltReviewService {
         now: @escaping @Sendable () -> Date = { Date() },
         makeToken: @escaping @Sendable () -> String = { UUID().uuidString },
         makeKey: @escaping @Sendable () -> String = { UUID().uuidString },
-        makeID: @escaping @Sendable () -> String = { UUID().uuidString }
+        makeID: @escaping @Sendable () -> String = { UUID().uuidString },
+        repliesFile: URL? = nil
     ) {
         self.now = now
         self.makeToken = makeToken
         self.makeKey = makeKey
         self.makeID = makeID
+        self.repliesFile = repliesFile
     }
 
     /// Returns the sample capability matrix.
@@ -132,6 +140,18 @@ actor SampleAltReviewService: AltReviewService {
             return []
         }
         return SampleDiscussionFixtures.discussion(for: paper)
+    }
+
+    /// Records a confirmed reply before publishing it in the discussion.
+    func recordReply(_ reply: CommentNode) throws {
+        let current = currentDiscussion(forumID: reply.forumID)
+        var updated = discussionOverlays
+        updated[reply.forumID] = CommentTree.inserting(reply, into: current)
+        if let repliesFile {
+            try FileManager.default.createDirectory(at: repliesFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(updated).write(to: repliesFile, options: .atomic)
+        }
+        discussionOverlays = updated
     }
 
     /// Returns sample tasks with overlays applied.

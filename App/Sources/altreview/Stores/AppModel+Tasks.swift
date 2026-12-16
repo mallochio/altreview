@@ -108,6 +108,12 @@ extension AppModel {
 
     /// Clears local data and reminders for the active mode namespace.
     func clearLocalData() async {
+        do {
+            try await clearSampleReplies()
+        } catch {
+            showToast("Couldn't clear local data. Try again.", style: .error)
+            return
+        }
         for taskID in localState.reminders.keys {
             dependencies.reminderScheduler.cancelReminder(identifier: reminderIdentifier(for: taskID))
         }

@@ -29,4 +29,9 @@ struct AppDependencies {
         self.calendarExporter = calendarExporter
         self.defaults = defaults
     }
+
+    /// Creates a mode-specific service with persistent sample replies.
+    func makeService(mode: AppMode) -> any AltReviewService {
+        AltReviewServiceFactory.make(mode: mode, sampleRepliesFile: localStore.sampleRepliesFile)
+    }
 }

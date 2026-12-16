@@ -87,6 +87,27 @@ struct SampleWriteFlowTests {
         )
     }
 
+    @Test("Confirmed nested sample replies survive service recreation")
+    func replyRestoration() async throws {
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("altreview-\(UUID().uuidString).json")
+        let service = AltReviewServiceFactory.make(mode: .sample, sampleRepliesFile: file)
+        let forumID = "small-models-long-contexts"
+        let parentID = "\(forumID)-comment-1"
+        let audience = try await service.replyAudiences(forumID: forumID)[1]
+        let draft = ReplyDraft(forumID: forumID, parentID: parentID, body: "Synthetic persisted reply", audience: audience)
+        let preview = try await service.prepareReply(draft)
+        _ = try await service.confirmReply(preview)
+
+        let restored = AltReviewServiceFactory.make(mode: .sample, sampleRepliesFile: file)
+        let tree = try await restored.discussion(forumID: forumID, cursor: nil).items
+        let parent = try #require(flatten(tree).first { $0.id == parentID })
+        let replies = parent.replies.filter(\.isMock)
+        #expect(replies.map(\.body) == ["Synthetic persisted reply"])
+        let unrelated = try await restored.discussion(forumID: "what-makes-a-retrieval-good", cursor: nil).items
+        #expect(flatten(unrelated).filter(\.isMock).isEmpty)
+    }
+
     @Test("Confirm rejects unknown tokens, wrong kinds, and expired previews")
     func confirmationRejections() async throws {
         let clock = TestClock(SampleDates.utc(2026, 6, 1))
@@ -110,6 +131,22 @@ struct SampleWriteFlowTests {
             { _ = try await service.confirmReply(preview) },
             equals: .previewExpired
         )
+    }
+
+    @Test("Confirmation and replay require the original preview and token")
+    func originalPreviewRequired() async throws {
+        let service = AltReviewServiceFactory.make(mode: .sample)
+        let forumID = "small-models-long-contexts"
+        let audience = try await service.replyAudiences(forumID: forumID)[0]
+        let draft = ReplyDraft(forumID: forumID, body: "Original text", audience: audience)
+        let preview = try await service.prepareReply(draft)
+        let modified = copyPreview(preview, fields: [PreviewField(label: "Reply", value: "Different text")])
+        await expectAltReviewError({ _ = try await service.confirmReply(modified) }, equals: .confirmationInvalid)
+
+        let receipt = try await service.confirmReply(preview)
+        let unknown = copyPreview(preview, token: "unknown-token")
+        await expectAltReviewError({ _ = try await service.confirmReply(unknown) }, equals: .confirmationInvalid)
+        #expect(try await service.confirmReply(preview) == receipt)
     }
 
     @Test("Concurrent duplicate confirms never create two replies")
@@ -172,7 +209,8 @@ private func flatten(_ nodes: [CommentNode]) -> [CommentNode] {
 private func copyPreview(
     _ preview: WritePreview,
     token: String? = nil,
-    idempotencyKey: String? = nil
+    idempotencyKey: String? = nil,
+    fields: [PreviewField]? = nil
 ) -> WritePreview {
     WritePreview(
         id: preview.id,
@@ -181,7 +219,7 @@ private func copyPreview(
         summary: preview.summary,
         destination: preview.destination,
         audience: preview.audience,
-        fields: preview.fields,
+        fields: fields ?? preview.fields,
         attachments: preview.attachments,
         warnings: preview.warnings,
         confirmationToken: token ?? preview.confirmationToken,

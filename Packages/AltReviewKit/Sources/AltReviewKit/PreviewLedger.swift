@@ -52,23 +52,19 @@ actor PreviewLedger {
         expectedKind: WriteKind,
         now: Date
     ) throws -> ConfirmationStart {
-        guard preview.kind == expectedKind else {
+        guard preview.kind == expectedKind,
+              var record = records[preview.confirmationToken],
+              record.preview == preview
+        else {
             throw AltReviewError.confirmationInvalid
         }
         if let receipt = receipts[preview.idempotencyKey] {
-            guard receipt.kind == expectedKind else {
-                throw AltReviewError.confirmationInvalid
-            }
             return .replayed(receipt)
         }
         guard !inFlight.contains(preview.idempotencyKey) else {
             throw AltReviewError.duplicateRequest
         }
-        guard var record = records[preview.confirmationToken],
-              record.preview.kind == expectedKind,
-              record.preview.idempotencyKey == preview.idempotencyKey,
-              !record.isConsumed
-        else {
+        guard !record.isConsumed else {
             throw AltReviewError.confirmationInvalid
         }
         guard now <= record.preview.expiresAt else {
@@ -86,8 +82,9 @@ actor PreviewLedger {
         inFlight.remove(preview.idempotencyKey)
     }
 
-    /// Releases an in-flight key after a failed side effect.
-    func abort(preview: WritePreview) {
+    /// Releases an in-flight key, allowing retry only for a known unapplied write.
+    func abort(preview: WritePreview, allowRetry: Bool = false) {
+        if allowRetry { records[preview.confirmationToken]?.isConsumed = false }
         inFlight.remove(preview.idempotencyKey)
     }
 }

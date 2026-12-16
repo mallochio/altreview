@@ -219,7 +219,8 @@ struct FeedView: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(theme.palette.textSecondary)
-                    .frame(width: 28, height: 44)
+                    .frame(width: theme.layout.minTapTarget, height: theme.layout.minTapTarget)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel(Text("Remove \(title) filter"))
         }

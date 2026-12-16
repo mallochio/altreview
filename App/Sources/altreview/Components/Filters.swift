@@ -28,7 +28,8 @@ struct AppSearchField: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(theme.palette.textMuted)
-                        .frame(width: 32, height: 32)
+                        .frame(width: theme.layout.minTapTarget, height: theme.layout.minTapTarget)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text("Clear search"))
             }

@@ -76,11 +76,12 @@ public enum AltReviewServiceFactory {
     /// Creates a service for a mode and configuration.
     public static func make(
         mode: AppMode,
-        configuration: ServiceConfiguration = .disabledLive
+        configuration: ServiceConfiguration = .disabledLive,
+        sampleRepliesFile: URL? = nil
     ) -> any AltReviewService {
         switch mode {
         case .sample:
-            SampleAltReviewService()
+            SampleAltReviewService(repliesFile: sampleRepliesFile)
         case .live:
             GatedLiveService(configuration: configuration)
         }

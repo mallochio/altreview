@@ -200,8 +200,17 @@ extension SampleAltReviewService {
             createdAt: createdAt,
             isMock: true
         )
-        let current = currentDiscussion(forumID: draft.forumID)
-        discussionOverlays[draft.forumID] = CommentTree.inserting(reply, into: current)
+        do {
+            try recordReply(reply)
+        } catch {
+            await ledger.abort(preview: preview, allowRetry: true)
+            throw AltReviewError.invalidInput("Could not save the sample reply on this device.")
+        }
+        return await finishReply(preview, at: createdAt)
+    }
+
+    /// Records and returns a receipt only after the mock reply has been saved.
+    private func finishReply(_ preview: WritePreview, at createdAt: Date) async -> WriteReceipt {
         let receipt = WriteReceipt(
             id: "receipt-\(makeID())",
             kind: .reply,

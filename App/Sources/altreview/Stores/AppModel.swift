@@ -79,8 +79,7 @@ final class AppModel {
         self.dependencies = dependencies
         let stored = dependencies.defaults.string(forKey: Self.modeKey)
         let preferredMode = stored.flatMap(AppMode.init(rawValue:)) ?? .sample
-        let initialService = dependencies.service
-            ?? AltReviewServiceFactory.make(mode: preferredMode)
+        let initialService = dependencies.service ?? dependencies.makeService(mode: preferredMode)
         service = initialService
         mode = initialService.mode
     }
@@ -111,9 +110,17 @@ final class AppModel {
         }
         mode = newMode
         dependencies.defaults.set(newMode.rawValue, forKey: Self.modeKey)
-        service = AltReviewServiceFactory.make(mode: newMode)
+        service = dependencies.makeService(mode: newMode)
         resetForModeChange()
         await loadActiveMode()
+    }
+
+    /// Clears confirmed sample replies and refreshes the service's in-memory discussion state.
+    func clearSampleReplies() async throws {
+        guard mode == .sample else { return }
+        guard inFlightConfirmations.isEmpty else { throw AltReviewError.duplicateRequest }
+        try await dependencies.localStore.clearSampleReplies()
+        service = dependencies.makeService(mode: .sample)
     }
 
     /// Shows a transient toast that dismisses automatically.
