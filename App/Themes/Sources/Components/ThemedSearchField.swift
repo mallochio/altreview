@@ -35,9 +35,9 @@ public struct ThemedSearchField: View {
         .overlay(fieldShape.stroke(borderColor, lineWidth: focused ? 1.5 : theme.layout.searchBorderWidth))
         .overlay(focusRing)
         .shadow(
-            color: theme.id == .margin ? theme.layout.cardShadowColor.opacity(0.45) : .clear,
-            radius: theme.id == .margin ? 14 : 0,
-            y: theme.id == .margin ? 8 : 0
+            color: theme == .margin ? theme.layout.cardShadowColor.opacity(0.45) : .clear,
+            radius: theme == .margin ? 14 : 0,
+            y: theme == .margin ? 8 : 0
         )
         .animation(theme.motion.pressAnimation(reduceMotion: reduceMotion), value: focused)
     }
