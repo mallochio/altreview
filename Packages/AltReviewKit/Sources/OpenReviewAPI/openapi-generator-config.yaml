@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/apple/swift-openapi-generator/1.14.4/Public/openapi-generator-config.schema.json
+generate:
+  - types
+  - client
+accessModifier: public
+namingStrategy: idiomatic
+additionalFileComments:
+  - "swift-format-ignore-file"
+  - "swiftlint:disable all"
+filter:
+  operations:
+    - getNotes
+    - searchNotes
+    - searchNotesPost
+    - getGroups
+    - getInvitations
+    - getEdges
+    - getEdgesCount
+    - getTags
+    - getProfiles
+    - searchProfiles
+    - searchProfilesES
+    - getProfileOptions
+    - searchVenues
+    - getAttachment
+    - getPdf
+    - getPdfHash
+    - getGroupAttachment
+    - getNoteAttachment
+    - getInvitationAttachment
+    - getMessages
+    - getMessagesRequests

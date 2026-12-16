@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$(uname -s)" != "Linux" ]; then
+  exit 0
+fi
+
+SWIFT_VERSION="6.4.4"
+SWIFTLY_HOME="${HOME}/.local/share/swiftly"
+SWIFTLY_BIN="${SWIFTLY_HOME}/bin/swiftly"
+
+if [ ! -x "${SWIFTLY_BIN}" ]; then
+  mkdir -p "${SWIFTLY_HOME}/bin"
+  curl -fsSL "https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz" \
+    | tar -xz -C "${SWIFTLY_HOME}/bin" swiftly
+  chmod 0755 "${SWIFTLY_BIN}"
+fi
+
+if [ ! -f "${SWIFTLY_HOME}/config.json" ]; then
+  "${SWIFTLY_BIN}" init --assume-yes --quiet-shell-followup --no-modify-profile --skip-install
+fi
+
+if ! "${SWIFTLY_BIN}" list 2>/dev/null | grep -q "Swift ${SWIFT_VERSION}"; then
+  "${SWIFTLY_BIN}" install "${SWIFT_VERSION}" --assume-yes --use
+else
+  "${SWIFTLY_BIN}" use "${SWIFT_VERSION}" --assume-yes >/dev/null
+fi
+
+mkdir -p "${HOME}/.local/bin"
+for tool in swift swiftc; do
+  cat > "${HOME}/.local/bin/${tool}" <<EOF
+#!/usr/bin/env bash
+exec "${SWIFTLY_HOME}/bin/${tool}" "\$@"
+EOF
+  chmod 0755 "${HOME}/.local/bin/${tool}"
+done
