@@ -32,6 +32,18 @@ struct FeedStateTests {
         #expect(model.displayedPapers.map(\.id) == [paper.id])
     }
 
+    @Test func successfulPaginationRetryClearsPreviousError() async {
+        let model = makeModel(store: LocalStore(baseDirectory: testDirectory()))
+        model.nextCursor = "invalid"
+        await model.loadMoreFeed()
+        #expect(model.feedError != nil)
+
+        model.nextCursor = "1"
+        await model.loadMoreFeed()
+        #expect(!model.displayedPapers.isEmpty)
+        #expect(model.feedError == nil)
+    }
+
     @Test func failedWritesDoNotPublishLocalChanges() async throws {
         let store = LocalStore(baseDirectory: testDirectory(), writeState: { _, _ in throw CocoaError(.fileWriteNoPermission) })
         let model = makeModel(store: store)

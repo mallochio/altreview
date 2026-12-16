@@ -71,6 +71,7 @@ extension AppModel {
             cache(page.items)
             nextCursor = page.nextCursor
             totalCount = page.totalCount
+            feedError = nil
             feedIsLoadingMore = false
         } catch {
             guard feedRequestToken == token else {
