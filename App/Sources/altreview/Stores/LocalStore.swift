@@ -7,16 +7,23 @@ actor LocalStore {
     private let baseDirectory: URL
     /// File operations for the namespace.
     private let fileManager: FileManager
+    /// Atomically writes an encoded state file.
+    private let writeState: @Sendable (Data, URL) throws -> Void
     /// Shared encoder configured for ISO 8601 dates.
     private let encoder: JSONEncoder
     /// Shared decoder configured for ISO 8601 dates.
     private let decoder: JSONDecoder
 
     /// Creates a store rooted at the supplied directory or Application Support.
-    init(baseDirectory: URL? = nil, fileManager: FileManager = .default) {
+    init(
+        baseDirectory: URL? = nil,
+        fileManager: FileManager = .default,
+        writeState: @escaping @Sendable (Data, URL) throws -> Void = { try $0.write(to: $1, options: .atomic) }
+    ) {
         let root = baseDirectory ?? Self.defaultBaseDirectory()
         self.baseDirectory = root
         self.fileManager = fileManager
+        self.writeState = writeState
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -37,15 +44,10 @@ actor LocalStore {
     }
 
     /// Saves state for a mode into its own namespace.
-    func save(_ state: LocalState, mode: AppMode) {
+    func save(_ state: LocalState, mode: AppMode) throws {
         let url = fileURL(for: mode)
-        do {
-            try prepareDirectory(for: mode)
-            let data = try encoder.encode(state)
-            try data.write(to: url, options: .atomic)
-        } catch {
-            return
-        }
+        try prepareDirectory(for: mode)
+        try writeState(encoder.encode(state), url)
     }
 
     /// Returns the namespace directory for a mode.
@@ -67,13 +69,13 @@ actor LocalStore {
         namespaceDirectory(for: .sample).appendingPathComponent("replies.json")
     }
 
-    /// Erases the active namespace or reports a filesystem failure to the caller.
-    func clear(mode: AppMode) throws {
+    /// Reads the old state for notification cleanup, then erases the active namespace.
+    func clear(mode: AppMode) throws -> LocalState {
+        let state = load(mode: mode)
         do {
             try fileManager.removeItem(at: namespaceDirectory(for: mode))
-        } catch CocoaError.fileNoSuchFile {
-            return
-        }
+        } catch CocoaError.fileNoSuchFile {}
+        return state
     }
 
     /// Returns the state file location for a mode.

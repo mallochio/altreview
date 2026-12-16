@@ -70,6 +70,8 @@ final class AppModel {
     var isClearingData = false
     /// The latest pending schedule for each namespaced task.
     var pendingReminderRequests: [String: String] = [:]
+    /// Serializes the final disk commit of a reminder with other local saves.
+    var reminderCommit: Task<Bool, Never>?
     /// Idempotency keys currently being confirmed.
     var inFlightConfirmations: Set<String> = []
     /// Task that dismisses the current toast.
@@ -118,6 +120,7 @@ final class AppModel {
 
     /// Switches between sample and live modes with separate state.
     func switchMode(to newMode: AppMode) async {
+        await waitForReminderCommit()
         guard newMode != mode, !isClearingData else {
             return
         }
@@ -129,15 +132,17 @@ final class AppModel {
     }
 
     /// Erases persisted data before invalidating the old session.
-    func clearActiveNamespace() async throws {
+    func clearActiveNamespace() async throws -> LocalState {
+        await waitForReminderCommit()
         guard inFlightConfirmations.isEmpty else { throw AltReviewError.duplicateRequest }
-        try await dependencies.localStore.clear(mode: mode)
+        let erased = try await dependencies.localStore.clear(mode: mode)
         if mode == .sample {
             service = dependencies.makeService(mode: .sample)
         }
         modeRevision = UUID()
         tasksAreLoading = false
         venuesAreLoading = false
+        return erased
     }
 
     /// Shows a transient toast that dismisses automatically.
@@ -166,7 +171,10 @@ final class AppModel {
 
     /// Persists the active mode's local state.
     func persist() async {
-        await dependencies.localStore.save(localState, mode: mode)
+        let revision = modeRevision
+        await waitForReminderCommit()
+        guard revision == modeRevision, !isClearingData else { return }
+        try? await dependencies.localStore.save(localState, mode: mode)
     }
 
     /// Converts an error into a user-facing message.

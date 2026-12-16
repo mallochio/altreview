@@ -10,7 +10,9 @@ accounts, no real API writes, uploads, deletions, or submissions.
 - The Linux package suite exercises feed search/filtering, note and PDF access, retry policy,
   reply and submission preview/confirm/replay, attachment slots, and default Live gates.
 - The AppModel checks with fake OS services exercise discussion refresh past page one, delayed
-  reminder scheduling across modes, deadline selection, and the private one-hour `.ics` payload.
+  reminder scheduling across modes, failed scheduling or disk writes, mode-scoped clear before
+  startup, failed clear without notification cancellation, deadline selection, and the private
+  one-hour `.ics` payload.
 - These checks do not exercise SwiftUI interactions, native notifications, Calendar import or
   EventKit permissions. Hosted build and simulator evidence are tracked in
   [PR #1](https://github.com/mallochio/altreview/pull/1).

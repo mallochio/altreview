@@ -117,15 +117,68 @@ struct CalendarExportTests {
     }
 
     @MainActor
+    @Test func failedDiskWriteCancelsOnlyReplacement() async throws {
+        let scheduler = TestReminderScheduler()
+        scheduler.immediateOutcome = .scheduled
+        let dependencies = try testDependencies(scheduler: scheduler) { data, url in
+            guard !FileManager.default.fileExists(atPath: url.path) else { throw CocoaError(.fileWriteNoPermission) }
+            try data.write(to: url, options: .atomic)
+        }
+        let model = AppModel(dependencies: dependencies)
+        await model.bootstrap()
+        let taskID = try #require(model.pendingTasks.first?.id)
+        let date = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded() + 3600)
+        #expect(await model.setReminder(taskID: taskID, date: date) == .saved)
+        let previousID = try #require(scheduler.scheduled.first)
+
+        let result = await model.setReminder(taskID: taskID, date: date.addingTimeInterval(1800))
+        let replacementID = try #require(scheduler.scheduled.last)
+        let stored = await dependencies.localStore.load(mode: .sample)
+        #expect(result == .rejected("Couldn't save the reminder. Try again."))
+        #expect(replacementID != previousID)
+        #expect(scheduler.cancelled == [replacementID])
+        #expect(model.reminderDate(for: taskID) == date)
+        #expect(stored.reminderNotificationIDs?[taskID] == previousID)
+    }
+
+    @MainActor
+    @Test func coldClearCancelsPersistedSampleNotificationOnly() async throws {
+        let scheduler = TestReminderScheduler()
+        scheduler.immediateOutcome = .scheduled
+        let dependencies = try testDependencies(scheduler: scheduler)
+        let model = AppModel(dependencies: dependencies)
+        await model.bootstrap()
+        let taskID = try #require(model.pendingTasks.first?.id)
+        let date = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded() + 3600)
+        #expect(await model.setReminder(taskID: taskID, date: date) == .saved)
+        let sampleID = try #require(scheduler.scheduled.first)
+        await model.switchMode(to: .live)
+        #expect(await model.setReminder(taskID: taskID, date: date) == .saved)
+        let liveID = try #require(scheduler.scheduled.last)
+        await model.switchMode(to: .sample)
+
+        let coldModel = AppModel(dependencies: dependencies)
+        #expect(coldModel.reminderDate(for: taskID) == nil)
+        await coldModel.clearLocalData()
+
+        let sample = await dependencies.localStore.load(mode: .sample)
+        let live = await dependencies.localStore.load(mode: .live)
+        #expect(sample.reminders.isEmpty)
+        #expect(live.reminderNotificationIDs?[taskID] == liveID)
+        #expect(scheduler.cancelled == [sampleID])
+    }
+
+    @MainActor
     private func testDependencies(
         scheduler: TestReminderScheduler = TestReminderScheduler(),
         calendar: RecordingCalendar = RecordingCalendar(),
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
+        writeState: @escaping @Sendable (Data, URL) throws -> Void = { try $0.write(to: $1, options: .atomic) }
     ) throws -> AppDependencies {
         let name = "altreview-tests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
-        let store = LocalStore(baseDirectory: directory, fileManager: fileManager)
+        let store = LocalStore(baseDirectory: directory, fileManager: fileManager, writeState: writeState)
         return AppDependencies(localStore: store, reminderScheduler: scheduler, calendarExporter: calendar, defaults: defaults)
     }
 }

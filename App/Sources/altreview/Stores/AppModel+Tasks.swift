@@ -108,15 +108,17 @@ extension AppModel {
         guard !isClearingData else { return }
         isClearingData = true
         defer { isClearingData = false }
+        let erased: LocalState
         do {
-            try await clearActiveNamespace()
+            erased = try await clearActiveNamespace()
         } catch {
             showToast("Couldn't clear local data. Try again.", style: .error)
             return
         }
-        for taskID in localState.reminders.keys {
-            cancelStoredReminder(taskID: taskID)
+        let identifiers = [localState, erased].flatMap { state in
+            state.reminders.keys.compactMap { storedReminderID(taskID: $0, state: state) }
         }
+        Set(identifiers).forEach { dependencies.reminderScheduler.cancelReminder(identifier: $0) }
         localState = LocalState()
         selectedVenueID = nil
         savedOnly = false

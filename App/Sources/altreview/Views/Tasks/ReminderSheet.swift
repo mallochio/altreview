@@ -136,7 +136,12 @@ struct ReminderSheet: View {
     /// Removes the local time and cancels its notification.
     private func remove() async {
         await perform {
-            await model.removeReminder(taskID: task.id)
+            guard await model.removeReminder(taskID: task.id) else {
+                let message = "Couldn't remove the reminder. Try again."
+                error = message
+                AccessibilityNotification.Announcement(message).post()
+                return
+            }
             model.showToast("Reminder removed")
             dismiss()
         }
