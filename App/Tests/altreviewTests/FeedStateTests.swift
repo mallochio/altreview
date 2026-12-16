@@ -33,7 +33,7 @@ struct FeedStateTests {
     }
 
     @Test func failedWritesDoNotPublishLocalChanges() async throws {
-        let store = LocalStore(baseDirectory: testDirectory()) { _, _ in throw CocoaError(.fileWriteNoPermission) }
+        let store = LocalStore(baseDirectory: testDirectory(), writeState: { _, _ in throw CocoaError(.fileWriteNoPermission) })
         let model = makeModel(store: store)
         await model.bootstrap()
         let paper = try #require(model.papers.first)

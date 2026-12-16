@@ -96,7 +96,9 @@ struct CalendarExportTests {
     @Test func failedLocalClearKeepsStoredDataAndNotification() async throws {
         let scheduler = TestReminderScheduler()
         scheduler.immediateOutcome = .scheduled
-        let dependencies = try testDependencies(scheduler: scheduler, fileManager: RemovalDeniedFileManager())
+        let dependencies = try testDependencies(scheduler: scheduler, removeNamespace: { _ in
+            throw CocoaError(.fileWriteNoPermission)
+        })
         let model = AppModel(dependencies: dependencies)
         await model.bootstrap()
         #expect(await model.addLocalTask(title: "Keep this task", paperID: nil, paperTitle: nil, dueDate: nil) == nil)
@@ -120,10 +122,10 @@ struct CalendarExportTests {
     @Test func failedDiskWriteCancelsOnlyReplacement() async throws {
         let scheduler = TestReminderScheduler()
         scheduler.immediateOutcome = .scheduled
-        let dependencies = try testDependencies(scheduler: scheduler) { data, url in
+        let dependencies = try testDependencies(scheduler: scheduler, writeState: { data, url in
             guard !FileManager.default.fileExists(atPath: url.path) else { throw CocoaError(.fileWriteNoPermission) }
             try data.write(to: url, options: .atomic)
-        }
+        })
         let model = AppModel(dependencies: dependencies)
         await model.bootstrap()
         let taskID = try #require(model.pendingTasks.first?.id)
@@ -172,20 +174,14 @@ struct CalendarExportTests {
     private func testDependencies(
         scheduler: TestReminderScheduler = TestReminderScheduler(),
         calendar: RecordingCalendar = RecordingCalendar(),
-        fileManager: FileManager = .default,
+        removeNamespace: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) },
         writeState: @escaping @Sendable (Data, URL) throws -> Void = { try $0.write(to: $1, options: .atomic) }
     ) throws -> AppDependencies {
         let name = "altreview-tests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
-        let store = LocalStore(baseDirectory: directory, fileManager: fileManager, writeState: writeState)
+        let store = LocalStore(baseDirectory: directory, removeNamespace: removeNamespace, writeState: writeState)
         return AppDependencies(localStore: store, reminderScheduler: scheduler, calendarExporter: calendar, defaults: defaults)
-    }
-}
-
-private final class RemovalDeniedFileManager: FileManager, @unchecked Sendable {
-    override func removeItem(at _: URL) throws {
-        throw CocoaError(.fileWriteNoPermission)
     }
 }
 

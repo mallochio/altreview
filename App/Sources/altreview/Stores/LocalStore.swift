@@ -5,8 +5,8 @@ import Foundation
 actor LocalStore {
     /// Root directory containing one namespace per mode.
     private let baseDirectory: URL
-    /// File operations for the namespace.
-    private let fileManager: FileManager
+    /// Removes the selected mode's namespace.
+    private let removeNamespace: @Sendable (URL) throws -> Void
     /// Atomically writes an encoded state file.
     private let writeState: @Sendable (Data, URL) throws -> Void
     /// Shared encoder configured for ISO 8601 dates.
@@ -17,12 +17,12 @@ actor LocalStore {
     /// Creates a store rooted at the supplied directory or Application Support.
     init(
         baseDirectory: URL? = nil,
-        fileManager: FileManager = .default,
+        removeNamespace: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) },
         writeState: @escaping @Sendable (Data, URL) throws -> Void = { try $0.write(to: $1, options: .atomic) }
     ) {
         let root = baseDirectory ?? Self.defaultBaseDirectory()
         self.baseDirectory = root
-        self.fileManager = fileManager
+        self.removeNamespace = removeNamespace
         self.writeState = writeState
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
@@ -58,7 +58,7 @@ actor LocalStore {
     /// Creates the mode namespace and keeps its contents out of device backups.
     private func prepareDirectory(for mode: AppMode) throws {
         var directory = namespaceDirectory(for: mode)
-        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try directory.setResourceValues(values)
@@ -73,7 +73,7 @@ actor LocalStore {
     func clear(mode: AppMode) throws -> LocalState {
         let state = load(mode: mode)
         do {
-            try fileManager.removeItem(at: namespaceDirectory(for: mode))
+            try removeNamespace(namespaceDirectory(for: mode))
         } catch CocoaError.fileNoSuchFile {}
         return state
     }
