@@ -539,11 +539,18 @@ keys supplied by the theme thread.
 - Reminder sheet: task/paper context; presets "In 3 hours", "Tomorrow, 9 AM", "In 3 days"; date
   and time pickers (48pt); validation rejects past times with inline error and keeps sheet open;
   local-only note; Save/Update schedules a private local notification with generic copy
-  ("altreview reminder", no paper or task details); Add to Calendar exports one event titled
-  "altreview reminder" with a 15-minute alarm (write-only EventKit access); Remove cancels the
-  notification and clears the reminder. Notification permission is requested only when saving a
-  reminder and is never required to use the app; denied permission shows a non-blocking note and
-  keeps the on-device reminder visible in the app.
+  ("altreview reminder", no paper or task details); Remove cancels the notification and clears the
+  reminder. Notification permission is requested only when saving a reminder and is never
+  required to use the app; denied permission shows a non-blocking note and keeps the on-device
+  reminder visible in the app.
+- Calendar export has two equivalent paths, both matching the design study's constraints: (a)
+  write-only EventKit export of one event titled "altreview reminder" starting at the deadline and
+  lasting one hour with a 15-minute display alarm and generic notes "altreview reminder"; and
+  (b) a generated `.ics` file (`PRODID:-//altreview//Reader//EN`, UID
+  `altreview-reminder-<taskID>-<ts>@altreview.local`, one-hour `VEVENT`, `VALARM` display trigger
+  `-PT15M`, SUMMARY and DESCRIPTION "altreview reminder", filename
+  `altreview-reminder-<taskID>.ics`) shared via the system share sheet. Neither path may include
+  paper, author, task, venue, or account details.
 - Venues (conference selection): list of venues with deadline/accepting state; selecting a venue
   filters the feed by it; each venue with a form offers "Submit paper". Venues screen reachable
   from the Read header and from submission entry points. Empty/error/loading states.
@@ -630,7 +637,8 @@ Product flows:
 - AC13 Tasks show pending count, next reminder, pending rows, collapsible completed group, empty
   state, local task add, completion/undo, and per-task reminder bell.
 - AC14 Reminders validate future time, schedule generic local notifications, support edit/remove,
-  show countdown/overdue, and export a generic one-event calendar entry with 15-minute alarm.
+  show countdown/overdue, and export a generic one-hour calendar entry with 15-minute alarm
+  through both EventKit and an equivalent `.ics` file, with no task/paper/venue details.
 - AC15 Venue selection filters the feed; venues with forms expose submission; gated venues show
   capability explanation.
 - AC16 Theme picker switches Margin, Nocturne, and Tempo live, persists choice, and all screens

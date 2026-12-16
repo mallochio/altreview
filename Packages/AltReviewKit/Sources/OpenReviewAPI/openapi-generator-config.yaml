@@ -12,6 +12,8 @@ filter:
     - getNotes
     - searchNotes
     - searchNotesPost
+    - createNoteEdit
+    - uploadAttachment
     - getGroups
     - getInvitations
     - getEdges

@@ -1,0 +1,133 @@
+import AltReviewKit
+import SwiftUI
+
+/// Edits an on-device reminder and schedules a generic notification.
+struct ReminderSheet: View {
+    /// The task to remind the reader about.
+    let task: TaskItem
+    /// The active theme.
+    @Environment(\.theme) private var theme
+    /// The shared application model.
+    @Environment(AppModel.self) private var model
+    /// Closes the sheet.
+    @Environment(\.dismiss) private var dismiss
+    /// The date being edited.
+    @State private var date = ReminderDates.inThreeHours()
+    /// The latest validation error.
+    @State private var error: String?
+    /// Whether an action is in progress.
+    @State private var isWorking = false
+
+    /// Whether an existing date is available to export or remove.
+    private var hasReminder: Bool { model.reminderDate(for: task.id) != nil }
+
+    /// The reminder editor.
+    var body: some View {
+        VStack(spacing: 0) {
+            SheetHeaderView(title: hasReminder ? "Edit reminder" : "Set a reminder") { dismiss() }
+            ScrollView { fields.padding(theme.layout.contentInset) }
+        }
+        .background(theme.palette.sheetBackground.ignoresSafeArea())
+        .onAppear { date = model.reminderDate(for: task.id) ?? ReminderDates.inThreeHours() }
+    }
+
+    /// The reminder context, time and actions.
+    private var fields: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(SafeContent.plainText(task.title)).font(theme.typography.headline)
+            if let paper = task.paperTitle {
+                Text(SafeContent.plainText(paper)).font(theme.typography.subheadline)
+            }
+            presets
+            DatePicker("Date", selection: $date, displayedComponents: .date).frame(minHeight: 48)
+            DatePicker("Time", selection: $date, displayedComponents: .hourAndMinute).frame(minHeight: 48)
+            if let error { AppFieldError(message: error) }
+            Text("This reminder stays on this device. Notifications say “altreview reminder” without paper or task details.")
+                .font(theme.typography.footnote)
+                .foregroundStyle(theme.palette.textSecondary)
+            actions
+        }
+        .foregroundStyle(theme.palette.textPrimary)
+    }
+
+    /// Three presets that fill the editable date and time.
+    private var presets: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack { presetButtons }
+            VStack(alignment: .leading) { presetButtons }
+        }
+    }
+
+    /// Presets shared between compact and large-text layouts.
+    @ViewBuilder
+    private var presetButtons: some View {
+        preset("In 3 hours") { ReminderDates.inThreeHours() }
+        preset("Tomorrow, 9 AM") { ReminderDates.tomorrowAtNine() }
+        preset("In 3 days") { ReminderDates.inThreeDays() }
+    }
+
+    /// A preset that evaluates its time when tapped.
+    private func preset(_ title: String, date: @escaping () -> Date) -> some View {
+        Button {
+            self.date = date()
+            error = nil
+        } label: {
+            Text(title).frame(minHeight: theme.layout.minTapTarget)
+        }
+        .buttonStyle(.bordered)
+    }
+
+    /// Save and existing-reminder actions.
+    private var actions: some View {
+        VStack(spacing: 10) {
+            AppButton(title: hasReminder ? "Update reminder" : "Save reminder", isEnabled: !isWorking) {
+                Task { await save() }
+            }
+            if hasReminder {
+                AppButton(title: "Add to Calendar", style: .secondary, isEnabled: !isWorking) {
+                    Task { await perform { await model.showCalendarResult(taskID: task.id) } }
+                }
+                AppButton(title: "Remove reminder", style: .destructive, isEnabled: !isWorking) {
+                    Task { await remove() }
+                }
+            }
+        }
+    }
+
+    /// Stores the selected time and announces its result.
+    private func save() async {
+        await perform {
+            switch await model.setReminder(taskID: task.id, date: date) {
+            case let .invalid(message):
+                error = message
+                AccessibilityNotification.Announcement(message).post()
+            case let .saved(.failed(message)):
+                model.showToast(message, style: .error)
+                dismiss()
+            case .saved(.permissionDenied):
+                model.showToast("Reminder saved. Notifications are off in Settings.")
+                dismiss()
+            case .saved(.scheduled):
+                model.showToast("Reminder saved on this device", style: .success)
+                dismiss()
+            }
+        }
+    }
+
+    /// Removes the local time and cancels its notification.
+    private func remove() async {
+        await perform {
+            await model.removeReminder(taskID: task.id)
+            model.showToast("Reminder removed")
+            dismiss()
+        }
+    }
+
+    /// Keeps reminder actions from overlapping.
+    private func perform(_ action: () async -> Void) async {
+        guard !isWorking else { return }
+        isWorking = true
+        defer { isWorking = false }
+        await action()
+    }
+}

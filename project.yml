@@ -12,6 +12,13 @@ targets:
     platform: iOS
     sources:
       - path: App/Sources/altreview
+      - path: App/Themes
+        excludes:
+          - "Fonts/**"
+      - path: App/Themes/Fonts
+        buildPhase: resources
+        includes:
+          - "**/*.ttf"
     dependencies:
       - package: AltReviewKit
         product: AltReviewKit
@@ -24,8 +31,23 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         INFOPLIST_KEY_CFBundleDisplayName: altreview
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription: "altreview adds a private reminder event to your calendar only when you ask."
+        INFOPLIST_KEY_NSCalendarsUsageDescription: "altreview adds a private reminder event to your calendar only when you ask."
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
     scheme:
       testTargets:
-        - package: AltReviewKit/AltReviewKitTests
+        - altreviewTests
+  altreviewTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: App/Tests/altreviewTests
+    dependencies:
+      - target: altreview
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.altreview.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
