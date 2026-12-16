@@ -15,6 +15,9 @@ extension AppModel {
         venues.first { $0.id == selectedVenueID }
     }
 
+    /// Whether the active mode has any bookmarks, regardless of feed filters.
+    var hasBookmarks: Bool { !localState.savedPaperIDs.isEmpty }
+
     /// Returns whether a paper is saved locally.
     func isSaved(_ paper: Paper) -> Bool {
         localState.savedPaperIDs.contains(paper.id)
@@ -97,11 +100,11 @@ extension AppModel {
         }
     }
 
-    /// Clears search, topic, venue, and saved filters.
-    func clearFilters() async {
+    /// Clears search, topic, and venue filters, optionally keeping Saved selected.
+    func clearFilters(keepSaved: Bool = false) async {
         searchText = ""
         selectedTopic = "All"
-        savedOnly = false
+        if !keepSaved { savedOnly = false }
         if await !selectVenue(nil) { await reloadFeed() }
     }
 

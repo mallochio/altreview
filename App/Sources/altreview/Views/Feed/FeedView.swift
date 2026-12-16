@@ -260,7 +260,11 @@ struct FeedView: View {
     /// Renders the appropriate empty or no-results state.
     @ViewBuilder
     private var emptyContent: some View {
-        if model.savedOnly {
+        if model.savedOnly, model.hasBookmarks {
+            EmptyStateView(title: "No saved papers match", message: "Try a different search or clear the filters.", actionTitle: "Clear filters") {
+                Task { await model.clearFilters(keepSaved: true) }
+            }
+        } else if model.savedOnly {
             EmptyStateView(title: "No saved papers yet", message: "Tap the bookmark on any paper to keep it on this device.", actionTitle: "Browse papers") {
                 Task { await model.setSavedOnly(false) }
             }

@@ -8,11 +8,15 @@ struct FeedStateTests {
     @Test func savedPapersRespectEveryActiveFilter() async throws {
         let model = makeModel(store: LocalStore(baseDirectory: testDirectory()))
         await model.bootstrap()
-        let paper = try await model.loadPaper(id: "small-models-long-contexts")
-        await model.toggleSaved(paper)
         await model.selectTopic("Agents")
         await model.setSavedOnly(true)
         #expect(model.displayedPapers.isEmpty)
+        #expect(!model.hasBookmarks)
+
+        let paper = try await model.loadPaper(id: "small-models-long-contexts")
+        await model.toggleSaved(paper)
+        #expect(model.displayedPapers.isEmpty)
+        #expect(model.hasBookmarks)
 
         await model.selectTopic("Efficiency")
         model.searchText = " Avery Lumen "
@@ -23,6 +27,9 @@ struct FeedStateTests {
         #expect(model.displayedPapers.map(\.id) == [paper.id])
         model.searchText = "not a matching search"
         #expect(model.displayedPapers.isEmpty)
+        await model.clearFilters(keepSaved: true)
+        #expect(model.savedOnly)
+        #expect(model.displayedPapers.map(\.id) == [paper.id])
     }
 
     @Test func failedWritesDoNotPublishLocalChanges() async throws {
