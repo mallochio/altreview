@@ -52,6 +52,8 @@ struct AppUpcomingReminderCard: View {
     let paperTitle: String?
     /// The reminder date.
     let reminderDate: Date
+    /// The task deadline used for calendar export when known.
+    let deadline: Date?
     /// Opens the reminder editor.
     let onEdit: () -> Void
     /// Exports the reminder to the system calendar.
@@ -85,6 +87,11 @@ struct AppUpcomingReminderCard: View {
             Text(reminderDate.formatted(date: .abbreviated, time: .shortened))
                 .font(theme.typography.subheadline)
                 .foregroundStyle(theme.palette.accentForeground)
+            if let deadline, deadline != reminderDate {
+                Text("Calendar deadline: \(deadline.formatted(date: .abbreviated, time: .shortened))")
+                    .font(theme.typography.footnote)
+                    .foregroundStyle(theme.palette.accentForeground)
+            }
             HStack(spacing: 8) {
                 actionButton("Edit", symbol: "pencil", action: onEdit)
                 actionButton("Calendar", symbol: "calendar.badge.plus", action: onAddToCalendar)

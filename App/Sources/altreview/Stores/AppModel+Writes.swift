@@ -8,8 +8,21 @@ extension AppModel {
     }
 
     /// Loads the threaded discussion for a paper.
-    func discussion(for paper: Paper) async throws -> Page<CommentNode> {
-        try await service.discussion(forumID: paper.forumID ?? paper.id, cursor: nil)
+    func discussion(for paper: Paper) async throws -> [CommentNode] {
+        let forumID = paper.forumID ?? paper.id
+        let revision = modeRevision
+        var comments: [CommentNode] = []
+        var cursor: String?
+        var visited: Set<String> = []
+        repeat {
+            let page = try await service.discussion(forumID: forumID, cursor: cursor)
+            guard revision == modeRevision else { throw CancellationError() }
+            try Task.checkCancellation()
+            comments.append(contentsOf: page.items)
+            cursor = page.nextCursor
+            if let cursor, !visited.insert(cursor).inserted { throw AltReviewError.malformedResponse }
+        } while cursor != nil
+        return comments
     }
 
     /// Prepares a reply preview without sending anything.

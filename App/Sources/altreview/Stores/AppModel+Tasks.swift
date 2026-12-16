@@ -115,13 +115,14 @@ extension AppModel {
             return
         }
         for taskID in localState.reminders.keys {
-            dependencies.reminderScheduler.cancelReminder(identifier: reminderIdentifier(for: taskID))
+            cancelStoredReminder(taskID: taskID)
         }
         localState = LocalState()
         selectedVenueID = nil
         savedOnly = false
         tasks = mergedTasks()
         await persist()
+        await loadActiveMode()
         showToast("Local data cleared")
     }
 

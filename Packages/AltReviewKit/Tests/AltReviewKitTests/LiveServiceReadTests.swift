@@ -170,6 +170,19 @@ struct LiveServiceReadTests {
         #expect(requests.last?.cookie == "openreview.accessToken=sample-token")
     }
 
+    @Test("Live PDF does not request a file removed by field visibility")
+    func restrictedPDF() async {
+        let note = makePaperJSON(
+            id: "paper-1",
+            contentOverrides: ["pdf": ["value": "/pdf/private.pdf", "readers": ["LiveVenue/Chairs"]]]
+        )
+        let mock = MockTransport(responses: [MockResponse.json(makeNotesResponse([note]))])
+        let service = makeLiveService(transport: mock, configuration: approvedReadConfig())
+        await expectAltReviewError({ _ = try await service.paperPDF(id: "paper-1") }, equals: .accessDenied)
+        let requests = await mock.allRequests()
+        #expect(requests.map(\.operationID) == ["getNotes"])
+    }
+
     @Test("Live PDF rejects non-PDF content and live tasks stay unsupported")
     func pdfTypeAndTasks() async {
         let note = makePaperJSON(id: "paper-1")

@@ -1,9 +1,19 @@
 # altreview acceptance scenarios (independent review)
 
 Reviewer: thread `T-01a2806c-59f5-770e-bde0-41dedfed3382`.
-Canonical product spec: `docs/altreview-spec.md` (owned by integration, not yet present).
+Canonical product spec: [`docs/altreview-spec.md`](../docs/altreview-spec.md).
 All scenarios use synthetic fixtures and mocked services only. No personal OpenReview
 accounts, no real API writes, uploads, deletions, or submissions.
+
+## Evidence on the integration branch
+
+- The Linux package suite exercises feed search/filtering, note and PDF access, retry policy,
+  reply and submission preview/confirm/replay, attachment slots, and default Live gates.
+- The AppModel checks with fake OS services exercise discussion refresh past page one, delayed
+  reminder scheduling across modes, deadline selection, and the private one-hour `.ics` payload.
+- These checks do not exercise SwiftUI interactions, native notifications, Calendar import or
+  EventKit permissions. Hosted build and simulator evidence are tracked in
+  [PR #1](https://github.com/mallochio/altreview/pull/1).
 
 ## Status legend
 

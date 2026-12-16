@@ -50,7 +50,7 @@ struct ReminderSheet: View {
             Text("This reminder stays on this device. Notifications say “altreview reminder” without paper or task details.")
                 .font(theme.typography.footnote)
                 .foregroundStyle(theme.palette.textSecondary)
-            if hasReminder, let deadline = task.dueDate {
+            if let deadline = task.dueDate {
                 Text("Calendar export uses the task deadline: \(deadline.formatted(date: .abbreviated, time: .shortened)).")
                     .font(theme.typography.footnote)
                     .foregroundStyle(theme.palette.textSecondary)
@@ -93,13 +93,15 @@ struct ReminderSheet: View {
             AppButton(title: hasReminder ? "Update reminder" : "Save reminder", isEnabled: !isWorking) {
                 Task { await save() }
             }
-            if hasReminder {
+            if hasReminder || task.dueDate != nil {
                 AppButton(title: "Add to Calendar", style: .secondary, isEnabled: !isWorking) {
                     Task { await perform { await model.showCalendarResult(taskID: task.id) } }
                 }
                 AppButton(title: "Export .ics", style: .secondary, isEnabled: !isWorking) {
                     Task { await exportFile() }
                 }
+            }
+            if hasReminder {
                 AppButton(title: "Remove reminder", style: .destructive, isEnabled: !isWorking) {
                     Task { await remove() }
                 }

@@ -68,6 +68,8 @@ final class AppModel {
     private(set) var modeRevision = UUID()
     /// Whether the active namespace is being cleared.
     var isClearingData = false
+    /// The latest pending schedule for each namespaced task.
+    var pendingReminderRequests: [String: String] = [:]
     /// Idempotency keys currently being confirmed.
     var inFlightConfirmations: Set<String> = []
     /// Task that dismisses the current toast.

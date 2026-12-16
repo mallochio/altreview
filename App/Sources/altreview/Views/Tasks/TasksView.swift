@@ -96,6 +96,7 @@ struct TasksView: View {
                 taskTitle: next.task.title,
                 paperTitle: next.task.paperTitle,
                 reminderDate: next.date,
+                deadline: next.task.dueDate,
                 onEdit: { reminderTask = next.task },
                 onAddToCalendar: { Task { await model.showCalendarResult(taskID: next.task.id) } },
                 onExportICS: { Task { await exportFile(taskID: next.task.id) } }

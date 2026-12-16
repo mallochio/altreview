@@ -27,7 +27,7 @@ struct AppNextStepCard: View {
                 .textCase(.uppercase)
             if let task {
                 taskHeader(task)
-                reminderBlock
+                reminderBlock(for: task)
             } else {
                 Text("No task is linked to this paper yet. Add one from the Tasks tab to track a reminder.")
                     .font(theme.typography.footnote)
@@ -69,7 +69,7 @@ struct AppNextStepCard: View {
 
     /// Renders the reminder state and actions.
     @ViewBuilder
-    private var reminderBlock: some View {
+    private func reminderBlock(for task: TaskItem) -> some View {
         if let reminderDate {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
@@ -81,6 +81,11 @@ struct AppNextStepCard: View {
                         .foregroundStyle(theme.palette.textPrimary)
                     Spacer(minLength: 4)
                     CountdownChip(date: reminderDate)
+                }
+                if let deadline = task.dueDate, deadline != reminderDate {
+                    Text("Calendar deadline: \(deadline.formatted(date: .abbreviated, time: .shortened))")
+                        .font(theme.typography.footnote)
+                        .foregroundStyle(theme.palette.textSecondary)
                 }
                 HStack(spacing: 8) {
                     AppButton(title: "Edit", systemImage: "pencil", style: .secondary, action: onSetReminder)

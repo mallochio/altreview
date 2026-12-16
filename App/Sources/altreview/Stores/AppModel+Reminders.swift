@@ -8,14 +8,20 @@ extension AppModel {
             return .invalid(error)
         }
         let revision = modeRevision
-        let identifier = reminderIdentifier(for: taskID)
-        let outcome = await dependencies.reminderScheduler.scheduleReminder(
-            identifier: identifier,
-            date: date
-        )
-        guard revision == modeRevision, !isClearingData else {
-            dependencies.reminderScheduler.cancelReminder(identifier: identifier)
+        let key = reminderIdentifier(for: taskID)
+        let request = "\(key).\(UUID().uuidString)"
+        pendingReminderRequests[key] = request
+        let outcome = await dependencies.reminderScheduler.scheduleReminder(identifier: request, date: date)
+        let latest = pendingReminderRequests[key] == request
+        if latest { pendingReminderRequests[key] = nil }
+        guard latest, revision == modeRevision, !isClearingData else {
+            if outcome == .scheduled { dependencies.reminderScheduler.cancelReminder(identifier: request) }
             return .invalid("The active data changed. Set the reminder again.")
+        }
+        cancelStoredReminder(taskID: taskID)
+        if outcome == .scheduled {
+            if localState.reminderNotificationIDs == nil { localState.reminderNotificationIDs = [:] }
+            localState.reminderNotificationIDs?[taskID] = request
         }
         localState.reminders[taskID] = date
         await persist()
@@ -24,9 +30,19 @@ extension AppModel {
 
     /// Removes a reminder and cancels its local notification.
     func removeReminder(taskID: String) async {
-        dependencies.reminderScheduler.cancelReminder(identifier: reminderIdentifier(for: taskID))
+        pendingReminderRequests[reminderIdentifier(for: taskID)] = nil
+        cancelStoredReminder(taskID: taskID)
         localState.reminders.removeValue(forKey: taskID)
         await persist()
+    }
+
+    /// Cancels only the notification stored for this reminder, including earlier app data.
+    func cancelStoredReminder(taskID: String) {
+        if let id = localState.reminderNotificationIDs?.removeValue(forKey: taskID) {
+            dependencies.reminderScheduler.cancelReminder(identifier: id)
+        } else if localState.reminders[taskID] != nil {
+            dependencies.reminderScheduler.cancelReminder(identifier: reminderIdentifier(for: taskID))
+        }
     }
 
     /// Exports the task deadline to the calendar, using the reminder if it has no deadline.

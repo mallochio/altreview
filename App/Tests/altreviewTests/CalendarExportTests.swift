@@ -42,7 +42,7 @@ struct CalendarExportTests {
     }
 
     @MainActor
-    @Test func delayedSampleReminderCannotWriteIntoLive() async throws {
+    @Test func delayedReminderCannotCrossModesOrCancelNewerSchedule() async throws {
         let scheduler = TestReminderScheduler()
         scheduler.delay = true
         let dependencies = try testDependencies(scheduler: scheduler)
@@ -52,15 +52,22 @@ struct CalendarExportTests {
         let saving = Task { await model.setReminder(taskID: sampleTaskID, date: Date().addingTimeInterval(3600)) }
         for await _ in scheduler.started { break }
         await model.switchMode(to: .live)
+        #expect(model.reminderDate(for: sampleTaskID) == nil)
+        await model.switchMode(to: .sample)
+        scheduler.delay = false
+        scheduler.immediateOutcome = .scheduled
+        let later = Date().addingTimeInterval(7200)
+        #expect(await model.setReminder(taskID: sampleTaskID, date: later) == .saved(.scheduled))
         scheduler.finish?.resume(returning: .scheduled)
         guard case .invalid = await saving.value else {
             Issue.record("Expected a reminder from the previous mode to be rejected")
             return
         }
-        #expect(model.reminderDate(for: sampleTaskID) == nil)
+        #expect(model.reminderDate(for: sampleTaskID) == later)
         let live = await dependencies.localStore.load(mode: .live)
         #expect(live.reminders.isEmpty)
-        #expect(scheduler.cancelled == ["altreview.sample.reminder.\(sampleTaskID)"])
+        #expect(Set(scheduler.scheduled).count == 2)
+        #expect(scheduler.cancelled == Array(scheduler.scheduled.prefix(1)))
     }
 
     @MainActor
@@ -90,11 +97,14 @@ private final class TestReminderScheduler: ReminderScheduling {
     private let barrier = AsyncStream<Void>.makeStream()
     var started: AsyncStream<Void> { barrier.stream }
     var delay = false
+    var immediateOutcome: ReminderScheduleOutcome = .permissionDenied
     var finish: CheckedContinuation<ReminderScheduleOutcome, Never>?
+    var scheduled: [String] = []
     var cancelled: [String] = []
 
-    func scheduleReminder(identifier _: String, date _: Date) async -> ReminderScheduleOutcome {
-        guard delay else { return .permissionDenied }
+    func scheduleReminder(identifier: String, date _: Date) async -> ReminderScheduleOutcome {
+        scheduled.append(identifier)
+        guard delay else { return immediateOutcome }
         return await withCheckedContinuation { continuation in
             finish = continuation
             barrier.continuation.yield()

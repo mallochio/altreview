@@ -143,8 +143,7 @@ struct DiscussionView: View {
         isLoading = true
         errorMessage = nil
         do {
-            let page = try await model.discussion(for: paper)
-            comments = page.items
+            comments = try await model.discussion(for: paper)
             isLoading = false
         } catch {
             errorMessage = model.message(for: error)

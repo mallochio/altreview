@@ -11,6 +11,8 @@ struct LocalState: Codable, Equatable, Sendable {
     var localTasks: [TaskItem] = []
     /// Reminder dates keyed by task identifier.
     var reminders: [String: Date] = [:]
+    /// The scheduled notification ID for each reminder, if one was granted.
+    var reminderNotificationIDs: [String: String]?
     /// The venue selected to filter the feed, if any.
     var selectedVenueID: String?
 }

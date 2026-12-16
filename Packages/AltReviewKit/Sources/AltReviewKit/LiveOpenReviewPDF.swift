@@ -8,16 +8,13 @@ extension LiveOpenReviewService {
     func paperPDF(id: String) async throws -> Data {
         try require(.paperPDF)
         guard let note = try await fetchNote(id: id),
-              note.redacted(by: viewer) != nil
+              let pdf = note.redacted(by: viewer)?.content.pdf,
+              !pdf.isEmpty
         else {
             throw AltReviewError.accessDenied
         }
         let url = try pdfURL(id: id)
-        let request = HTTPRequest(
-            method: .get,
-            url: url,
-            headerFields: [.accept: "application/pdf"]
-        )
+        let request = HTTPRequest(method: .get, url: url, headerFields: [.accept: "application/pdf"])
         return try await run {
             let (response, body) = try await transport.send(
                 request,

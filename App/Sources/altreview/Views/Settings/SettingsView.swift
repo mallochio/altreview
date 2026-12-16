@@ -97,6 +97,5 @@ struct SettingsView: View {
         isWorking = true
         defer { isWorking = false }
         await model.clearLocalData()
-        await model.reloadFeed()
     }
 }

@@ -36,8 +36,8 @@ struct PaperDiscussionLink: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Open discussion")
         .task(id: paper.id) {
-            if let page = try? await model.discussion(for: paper) {
-                count = Self.countComments(page.items)
+            if let comments = try? await model.discussion(for: paper) {
+                count = Self.countComments(comments)
             }
         }
     }
