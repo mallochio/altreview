@@ -10,15 +10,10 @@ extension SampleAltReviewService {
         guard let paper = SampleFixtures.paper(id: draft.forumID) else {
             throw AltReviewError.invalidInput("Unknown forum identifier.")
         }
-        let audiences = SampleFixtures.replyAudiences(forumID: draft.forumID)
-        guard audiences.contains(draft.audience) else {
+        guard SampleFixtures.replyAudiences(forumID: draft.forumID).contains(draft.audience) else {
             throw AltReviewError.invalidInput("Choose a reply audience.")
         }
-        if let parentID = draft.parentID,
-           !CommentTree.contains(id: parentID, in: currentDiscussion(forumID: draft.forumID))
-        {
-            throw AltReviewError.invalidInput("Unknown parent comment.")
-        }
+        try validateParent(of: draft)
         var fields = [PreviewField(label: "Reply", value: draft.body)]
         if let parentID = draft.parentID {
             fields.insert(PreviewField(label: "Parent", value: parentID), at: 0)
@@ -39,6 +34,14 @@ extension SampleAltReviewService {
         return preview
     }
 
+    /// Checks that a reply's parent belongs to the draft's sample forum.
+    private func validateParent(of draft: ReplyDraft) throws {
+        guard let parentID = draft.parentID else { return }
+        guard CommentTree.contains(id: parentID, in: currentDiscussion(forumID: draft.forumID)) else {
+            throw AltReviewError.invalidInput("Unknown parent comment.")
+        }
+    }
+
     /// Confirms a sample reply and adds a mock comment to the overlay.
     func confirmReply(_ preview: WritePreview) async throws -> WriteReceipt {
         let started = try await ledger.beginConfirmation(
@@ -57,22 +60,13 @@ extension SampleAltReviewService {
     /// Prepares a sample submission preview.
     func prepareSubmission(_ draft: SubmissionDraft) async throws -> WritePreview {
         guard let venue = SampleFixtures.venue(id: draft.venueID), venue.acceptsSubmissions else {
-            throw AltReviewError.capabilityUnavailable(
-                .submissionForm,
-                .unsupported(reason: "This venue does not accept sample submissions.")
-            )
+            throw AltReviewError.capabilityUnavailable(.submissionForm, .unsupported(reason: "This venue does not accept sample submissions."))
         }
         guard let form = SampleFixtures.form(venueID: draft.venueID) else {
-            throw AltReviewError.capabilityUnavailable(
-                .submissionForm,
-                .unsupported(reason: "No sample form exists for this venue.")
-            )
+            throw AltReviewError.capabilityUnavailable(.submissionForm, .unsupported(reason: "No sample form exists for this venue."))
         }
         let fields = try SubmissionValidator.validate(draft: draft, form: form)
-        let attachments = try AttachmentValidator.validate(
-            attachments: draft.attachments,
-            requirements: form.attachments
-        )
+        let attachments = try AttachmentValidator.validate(attachments: draft.attachments, requirements: form.attachments)
         let audience = WriteAudience(
             identifier: "submission:\(venue.id)",
             displayName: form.audienceSummary,
@@ -204,8 +198,6 @@ extension SampleAltReviewService {
             author: "You (sample)",
             body: draft.body,
             createdAt: createdAt,
-            isAuthorDeleted: false,
-            replies: [],
             isMock: true
         )
         let current = currentDiscussion(forumID: draft.forumID)

@@ -1,7 +1,7 @@
 import AltReviewKit
 import SwiftUI
 
-/// A next-step card linking a paper to its task and reminder.
+/// Links a paper to its task and reminder in the reader.
 struct AppNextStepCard: View {
     /// The linked task, if any.
     let task: TaskItem?

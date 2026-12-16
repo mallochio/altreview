@@ -29,12 +29,8 @@ extension LiveOpenReviewService {
             guard let body else {
                 throw AltReviewError.malformedResponse
             }
-            if case let .known(length) = body.length,
-               length > Int64(DownloadLimits.maxPDFBytes)
-            {
-                throw AltReviewError.payloadTooLarge(
-                    limitBytes: DownloadLimits.maxPDFBytes
-                )
+            if case let .known(length) = body.length, length > DownloadLimits.maxPDFBytes {
+                throw AltReviewError.payloadTooLarge(limitBytes: DownloadLimits.maxPDFBytes)
             }
             let data = try await collectPDF(body)
             return try DownloadValidator.validatePDF(data)

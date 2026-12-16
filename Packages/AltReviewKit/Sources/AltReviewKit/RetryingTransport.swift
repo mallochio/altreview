@@ -79,9 +79,7 @@ struct RetryingTransport: ClientTransport {
         attempt: Int,
         policy: RetryPolicy
     ) -> Double {
-        if let header = response.headerFields[.retryAfter],
-           let seconds = Double(header.trimmingCharacters(in: .whitespaces))
-        {
+        if let seconds = response.headerFields[.retryAfter].flatMap({ Double($0.trimmingCharacters(in: .whitespaces)) }) {
             return max(0, seconds)
         }
         let backoff = policy.baseDelaySeconds * pow(2, Double(attempt - 1))

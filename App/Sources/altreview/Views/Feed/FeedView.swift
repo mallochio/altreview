@@ -260,34 +260,16 @@ struct FeedView: View {
     @ViewBuilder
     private var emptyContent: some View {
         if model.savedOnly {
-            EmptyStateView(
-                title: "No saved papers yet",
-                message: "Tap the bookmark on any paper to keep it here on this device.",
-                actionTitle: "Browse papers"
-            ) {
-                Task {
-                    await model.setSavedOnly(false)
-                }
+            EmptyStateView(title: "No saved papers yet", message: "Tap the bookmark on any paper to keep it on this device.", actionTitle: "Browse papers") {
+                Task { await model.setSavedOnly(false) }
             }
         } else if hasActiveFilter {
-            EmptyStateView(
-                title: "No papers match",
-                message: "Try a different search or clear the filters.",
-                actionTitle: "Clear filters"
-            ) {
-                Task {
-                    await model.clearFilters()
-                }
+            EmptyStateView(title: "No papers match", message: "Try a different search or clear the filters.", actionTitle: "Clear filters") {
+                Task { await model.clearFilters() }
             }
         } else {
-            EmptyStateView(
-                title: "Nothing here yet",
-                message: "This feed has no papers to show right now.",
-                actionTitle: "Refresh"
-            ) {
-                Task {
-                    await model.reloadFeed()
-                }
+            EmptyStateView(title: "Nothing here yet", message: "This feed has no papers to show right now.", actionTitle: "Refresh") {
+                Task { await model.reloadFeed() }
             }
         }
     }

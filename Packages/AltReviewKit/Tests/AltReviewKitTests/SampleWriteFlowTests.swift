@@ -4,12 +4,11 @@ import Testing
 
 @Suite("Sample write-shaped reply and task flows")
 struct SampleWriteFlowTests {
-    @Test("Reply prepare validates input and previews exact content and audience")
+    @Test("Reply prepare validates body, forum, and audience")
     func replyPrepareValidation() async throws {
         let service = try #require(AltReviewServiceFactory.make(mode: .sample) as? SampleAltReviewService)
         let forumID = "small-models-long-contexts"
-        let audiences = try await service.replyAudiences(forumID: forumID)
-        let audience = audiences[0]
+        let audience = try await service.replyAudiences(forumID: forumID)[0]
         await expectAltReviewError(
             { _ = try await service.prepareReply(
                 ReplyDraft(forumID: forumID, body: "   ", audience: audience)
@@ -33,6 +32,13 @@ struct SampleWriteFlowTests {
             ) },
             equals: .invalidInput("Choose a reply audience.")
         )
+    }
+
+    @Test("Reply prepare previews exact content and audience")
+    func replyPreparePreview() async throws {
+        let service = try #require(AltReviewServiceFactory.make(mode: .sample) as? SampleAltReviewService)
+        let forumID = "small-models-long-contexts"
+        let audience = try await service.replyAudiences(forumID: forumID)[0]
         let preview = try await service.prepareReply(
             ReplyDraft(
                 forumID: forumID,
@@ -57,12 +63,7 @@ struct SampleWriteFlowTests {
         let forumID = "small-models-long-contexts"
         let audience = try await service.replyAudiences(forumID: forumID)[1]
         let preview = try await service.prepareReply(
-            ReplyDraft(
-                forumID: forumID,
-                parentID: "\(forumID)-comment-1",
-                body: "Mock reply body",
-                audience: audience
-            )
+            ReplyDraft(forumID: forumID, parentID: "\(forumID)-comment-1", body: "Mock reply body", audience: audience)
         )
         let receipt = try await service.confirmReply(preview)
         #expect(receipt.kind == .reply)

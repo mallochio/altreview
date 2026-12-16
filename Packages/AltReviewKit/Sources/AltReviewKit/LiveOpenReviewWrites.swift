@@ -5,14 +5,11 @@ extension LiveOpenReviewService {
     /// Prepares a live reply preview.
     func prepareReply(_ draft: ReplyDraft) async throws -> WritePreview {
         try require(.reply)
-        let body = draft.body.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty else {
+        guard !draft.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw AltReviewError.invalidInput("Reply body is required.")
         }
         let invitations = try await fetchReplyInvitations(forumID: draft.forumID)
-        guard let invitation = invitations.first(where: {
-            $0.audience == draft.audience
-        }) else {
+        guard let invitation = invitations.first(where: { $0.audience == draft.audience }) else {
             throw AltReviewError.invalidInput("Choose a reply audience.")
         }
         if let parentID = draft.parentID {
@@ -34,21 +31,14 @@ extension LiveOpenReviewService {
             isMock: false
         )
         let preview = makeLivePreview(previewDraft)
-        await ledger.store(
-            preview: preview,
-            payload: .reply(draft, invitation: invitation)
-        )
+        await ledger.store(preview: preview, payload: .reply(draft, invitation: invitation))
         return preview
     }
 
     /// Confirms and sends a live reply.
     func confirmReply(_ preview: WritePreview) async throws -> WriteReceipt {
         try require(.reply)
-        let started = try await ledger.beginConfirmation(
-            preview: preview,
-            expectedKind: .reply,
-            now: now()
-        )
+        let started = try await ledger.beginConfirmation(preview: preview, expectedKind: .reply, now: now())
         switch started {
         case let .replayed(receipt):
             return receipt
@@ -60,11 +50,7 @@ extension LiveOpenReviewService {
                 throw AltReviewError.confirmationInvalid
             }
             do {
-                let receipt = try await submitReply(
-                    preview: preview,
-                    draft: draft,
-                    invitation: invitation
-                )
+                let receipt = try await submitReply(preview: preview, draft: draft, invitation: invitation)
                 await ledger.finish(preview: preview, receipt: receipt)
                 return receipt
             } catch {
@@ -81,14 +67,8 @@ extension LiveOpenReviewService {
             try require(.attachments)
         }
         let loaded = try await loadVenueSubmission(venueID: draft.venueID)
-        let fields = try SubmissionValidator.validate(
-            draft: draft,
-            form: loaded.form
-        )
-        let attachments = try AttachmentValidator.validate(
-            attachments: draft.attachments,
-            requirements: loaded.form.attachments
-        )
+        let fields = try SubmissionValidator.validate(draft: draft, form: loaded.form)
+        let attachments = try AttachmentValidator.validate(attachments: draft.attachments, requirements: loaded.form.attachments)
         let audience = WriteAudience(
             identifier: "submission:\(loaded.form.venueID)",
             displayName: loaded.form.audienceSummary,
@@ -109,14 +89,7 @@ extension LiveOpenReviewService {
             isMock: false
         )
         let preview = makeLivePreview(previewDraft)
-        await ledger.store(
-            preview: preview,
-            payload: .submission(
-                draft,
-                form: loaded.form,
-                readers: loaded.readers
-            )
-        )
+        await ledger.store(preview: preview, payload: .submission(draft, form: loaded.form, readers: loaded.readers))
         return preview
     }
 
@@ -126,11 +99,7 @@ extension LiveOpenReviewService {
         if !preview.attachments.isEmpty {
             try require(.attachments)
         }
-        let started = try await ledger.beginConfirmation(
-            preview: preview,
-            expectedKind: .submission,
-            now: now()
-        )
+        let started = try await ledger.beginConfirmation(preview: preview, expectedKind: .submission, now: now())
         switch started {
         case let .replayed(receipt):
             return receipt
@@ -142,12 +111,7 @@ extension LiveOpenReviewService {
                 throw AltReviewError.confirmationInvalid
             }
             do {
-                let receipt = try await submitSubmission(
-                    preview: preview,
-                    draft: draft,
-                    form: form,
-                    readers: readers
-                )
+                let receipt = try await submitSubmission(preview: preview, draft: draft, form: form, readers: readers)
                 await ledger.finish(preview: preview, receipt: receipt)
                 return receipt
             } catch {
@@ -202,10 +166,7 @@ extension LiveOpenReviewService {
         draft: ReplyDraft,
         invitation: ReplyInvitation
     ) async throws -> WriteReceipt {
-        let content = try LiveContentBuilder.replyContent(
-            body: draft.body,
-            invitation: invitation
-        )
+        let content = try LiveContentBuilder.replyContent(body: draft.body, invitation: invitation)
         let replyToID = draft.parentID ?? draft.forumID
         let readers = try LiveContentBuilder.resolveReaders(
             invitation.defaultReaders,
@@ -220,23 +181,8 @@ extension LiveOpenReviewService {
             readers: readers.isEmpty ? nil : .init(value1: readers),
             signatures: .init(value1: signatures)
         )
-        let edit = Components.Schemas.NoteEditPost(
-            invitation: invitation.invitationID,
-            signatures: signatures,
-            note: note
-        )
-        let acceptedAt = now()
-        let editID = try await createNoteEdit(edit)
-        return WriteReceipt(
-            id: editID,
-            kind: .reply,
-            acceptedAt: acceptedAt,
-            destination: preview.destination,
-            audience: preview.audience,
-            idempotencyKey: preview.idempotencyKey,
-            isMock: false,
-            message: "Reply submitted to OpenReview."
-        )
+        let edit = Components.Schemas.NoteEditPost(invitation: invitation.invitationID, signatures: signatures, note: note)
+        return try await send(edit, preview: preview, message: "Reply submitted to OpenReview.")
     }
 
     /// Uploads attachments and sends a submission edit.
@@ -247,33 +193,30 @@ extension LiveOpenReviewService {
         readers: [String]
     ) async throws -> WriteReceipt {
         let uploaded = try await uploadAttachments(draft: draft, form: form)
-        let content = try LiveContentBuilder.submissionContent(
-            draft: draft,
-            form: form,
-            uploaded: uploaded
-        )
+        let content = try LiveContentBuilder.submissionContent(draft: draft, form: form, uploaded: uploaded)
         let signatures = [viewer.profileID]
         let note = Components.Schemas.NotePost(
             content: content,
             readers: readers.isEmpty ? nil : .init(value1: readers),
             signatures: .init(value1: signatures)
         )
-        let edit = Components.Schemas.NoteEditPost(
-            invitation: form.id,
-            signatures: signatures,
-            note: note
-        )
+        let edit = Components.Schemas.NoteEditPost(invitation: form.id, signatures: signatures, note: note)
+        return try await send(edit, preview: preview, message: "Submission sent to OpenReview.")
+    }
+
+    /// Sends an edit and records the preview's confirmed audience in the receipt.
+    private func send(_ edit: Components.Schemas.NoteEditPost, preview: WritePreview, message: String) async throws -> WriteReceipt {
         let acceptedAt = now()
         let editID = try await createNoteEdit(edit)
         return WriteReceipt(
             id: editID,
-            kind: .submission,
+            kind: preview.kind,
             acceptedAt: acceptedAt,
             destination: preview.destination,
             audience: preview.audience,
             idempotencyKey: preview.idempotencyKey,
             isMock: false,
-            message: "Submission sent to OpenReview."
+            message: message
         )
     }
 

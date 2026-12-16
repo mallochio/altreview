@@ -21,8 +21,6 @@ struct PaperReaderView: View {
     @State private var isLoadingPDF = false
     /// A PDF loading error message.
     @State private var pdfError: String?
-    /// The discussion comment count when loaded.
-    @State private var discussionCount: Int?
     /// A pending live task completion preview.
     @State private var pendingTaskPreview: WritePreview?
     /// A capability gate message.
@@ -70,7 +68,7 @@ struct PaperReaderView: View {
                 }
                 nextStepSection
                 pdfSection
-                discussionLink
+                PaperDiscussionLink(paper: paper)
                 Text("Independent reader for OpenReview. Not affiliated with or endorsed by OpenReview.")
                     .font(theme.typography.caption)
                     .foregroundStyle(theme.palette.textMuted)
@@ -97,9 +95,6 @@ struct PaperReaderView: View {
                     }
                 }
             }
-        }
-        .task {
-            await loadDiscussionCount()
         }
         .sheet(isPresented: $showReminderSheet) {
             if let task = linkedTask {
@@ -167,7 +162,7 @@ struct PaperReaderView: View {
                 },
                 onAddToCalendar: {
                     Task {
-                        await addToCalendar(taskID: task.id)
+                        await model.showCalendarResult(taskID: task.id)
                     }
                 }
             )
@@ -223,51 +218,6 @@ struct PaperReaderView: View {
         }
     }
 
-    /// The discussion navigation card.
-    private var discussionLink: some View {
-        NavigationLink(value: ReadRoute.discussion(paper)) {
-            HStack(spacing: 12) {
-                Image(systemName: "bubble.left.and.bubble.right")
-                    .foregroundStyle(theme.palette.accentText)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Discussion")
-                        .font(theme.typography.headline)
-                        .foregroundStyle(theme.palette.textPrimary)
-                    Text(discussionCount.map { "\($0) replies" } ?? "Open threaded replies")
-                        .font(theme.typography.footnote)
-                        .foregroundStyle(theme.palette.textSecondary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(theme.palette.textMuted)
-                    .accessibilityHidden(true)
-            }
-            .padding(theme.layout.cardPadding)
-            .background(theme.palette.surface, in: RoundedRectangle(cornerRadius: theme.layout.cardCornerRadius, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: theme.layout.cardCornerRadius, style: .continuous)
-                    .stroke(theme.palette.line, lineWidth: theme.layout.cardBorderWidth)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text("Open discussion"))
-    }
-
-    /// Loads the discussion count for the paper.
-    private func loadDiscussionCount() async {
-        if let page = try? await model.discussion(for: paper) {
-            discussionCount = Self.countComments(page.items)
-        }
-    }
-
-    /// Counts comments recursively.
-    private static func countComments(_ nodes: [CommentNode]) -> Int {
-        nodes.reduce(0) { total, node in
-            total + 1 + countComments(node.replies)
-        }
-    }
-
     /// Completes a local task or opens a live completion preview.
     private func handleTaskToggle(_ task: TaskItem) async {
         let result = await model.toggleTask(task)
@@ -297,22 +247,6 @@ struct PaperReaderView: View {
             model.showToast(error, style: .error)
         } else {
             model.showToast("Task added", style: .success)
-        }
-    }
-
-    /// Exports the linked task's reminder to the system calendar.
-    private func addToCalendar(taskID: String) async {
-        guard let outcome = await model.exportCalendar(taskID: taskID) else {
-            model.showToast("Set a reminder first")
-            return
-        }
-        switch outcome {
-        case .saved:
-            model.showToast("Added to Calendar", style: .success)
-        case .permissionDenied:
-            model.showToast("Calendar access is off", style: .error)
-        case let .failed(message):
-            model.showToast(message, style: .error)
         }
     }
 

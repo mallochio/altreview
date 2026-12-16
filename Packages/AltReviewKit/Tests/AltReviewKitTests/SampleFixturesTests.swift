@@ -88,7 +88,7 @@ struct SampleFixturesTests {
             let data = try #require(SampleFixtures.pdf(paperID: paper.id))
             #expect(data.starts(with: Data("%PDF-".utf8)))
             #expect(data.suffix(6) == Data("%%EOF\n".utf8))
-            let text = String(decoding: data, as: UTF8.self)
+            let text = try #require(String(data: data, encoding: .utf8))
             #expect(text.contains("/Type /Page"))
             #expect(text.contains("altreview synthetic sample PDF"))
             #expect(text.contains("Synthetic sample content"))

@@ -60,25 +60,9 @@ enum FormFieldParser {
             ?? false
         let required = !optional
         if type == "file" {
-            return .attachment(
-                order,
-                makeAttachment(
-                    key: key,
-                    param: param,
-                    description: description,
-                    required: required
-                )
-            )
+            return .attachment(order, makeAttachment(key: key, param: param, description: description, required: required))
         }
-        return .field(
-            order,
-            makeField(
-                key: key,
-                param: param,
-                description: description,
-                required: required
-            )
-        )
+        return .field(order, makeField(key: key, param: param, description: description, required: required))
     }
 
     /// Builds a public form field.

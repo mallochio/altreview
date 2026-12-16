@@ -34,7 +34,6 @@ public struct Paper: Identifiable, Hashable, Codable, Sendable {
     public let editorial: PaperEditorial?
 
     /// Creates a paper value.
-    // swiftlint:disable:next function_parameter_count - reason: canonical public memberwise initializer from the spec
     public init(
         id: String,
         forumID: String? = nil,
@@ -86,7 +85,6 @@ public struct PaperEditorial: Hashable, Codable, Sendable {
     public let coverIndex: Int
 
     /// Creates editorial presentation fields.
-    // swiftlint:disable:next function_parameter_count - reason: canonical public memberwise initializer from the spec
     public init(
         topic: String,
         gist: String,

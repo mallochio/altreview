@@ -29,11 +29,8 @@ enum LiveContentBuilder {
     ) throws -> OpenAPIObjectContainer {
         var fields: [String: JSONValue] = [:]
         for field in form.fields {
-            if let value = draft.values[field.id],
-               let json = contentValue(for: value, field: field)
-            {
-                fields[field.id] = json
-            }
+            guard let value = draft.values[field.id] else { continue }
+            fields[field.id] = contentValue(for: value, field: field)
         }
         for requirement in form.attachments {
             guard let urls = uploaded[requirement.id], !urls.isEmpty else {

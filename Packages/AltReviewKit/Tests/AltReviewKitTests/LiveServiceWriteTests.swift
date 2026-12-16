@@ -3,24 +3,30 @@ import Foundation
 import OpenAPIRuntime
 import Testing
 
+private struct Edit: Decodable {
+    struct Note: Decodable {
+        let forum: String?
+        let replyto: String?
+        let readers: [String]?
+        let content: [String: OpenAPIObjectContainer]?
+
+        func text(_ key: String) -> String? {
+            (content?[key]?.value["value"] ?? nil) as? String
+        }
+    }
+
+    let invitation: String
+    let signatures: [String]?
+    let note: Note?
+}
+
 @Suite("Live OpenReview writes with mocked transport")
 struct LiveServiceWriteTests {
-    private struct Edit: Decodable {
-        struct Note: Decodable {
-            let forum: String?
-            let replyto: String?
-            let readers: [String]?
-            let content: [String: OpenAPIObjectContainer]?
-
-            func text(_ key: String) -> String? {
-                (content?[key]?.value["value"] ?? nil) as? String
-            }
-        }
-
-        let invitation: String
-        let signatures: [String]?
-        let note: Note?
-    }
+    private let replyAudience = WriteAudience(
+        identifier: "LiveVenue/Submission1/-/Official_Comment",
+        displayName: "Official Comment",
+        detail: "Visible to everyone."
+    )
 
     private func decodeEdit(_ data: Data?) throws -> Edit {
         try JSONDecoder().decode(Edit.self, from: #require(data))
@@ -33,28 +39,24 @@ struct LiveServiceWriteTests {
             MockResponse.json(makeInvitationsResponse([invitation])),
             MockResponse.json(makeEditResponse(id: "edit-1")),
         ])
-        let service = makeLiveService(
-            transport: mock,
-            configuration: approvedWriteConfig()
-        )
-        let audience = WriteAudience(
-            identifier: "LiveVenue/Submission1/-/Official_Comment",
-            displayName: "Official Comment",
-            detail: "Visible to everyone."
-        )
-        let preview = try await service.prepareReply(
-            ReplyDraft(forumID: "paper-1", body: "A live reply", audience: audience)
-        )
+        let service = makeLiveService(transport: mock, configuration: approvedWriteConfig())
+        let preview = try await service.prepareReply(ReplyDraft(forumID: "paper-1", body: "A live reply", audience: replyAudience))
         #expect(preview.kind == .reply)
         #expect(!preview.isMock)
-        #expect(preview.audience == audience)
+        #expect(preview.audience == replyAudience)
         #expect(preview.warnings.contains { $0.contains("Live OpenReview") })
         let receipt = try await service.confirmReply(preview)
         #expect(receipt.id == "edit-1")
         #expect(receipt.kind == .reply)
         #expect(!receipt.isMock)
         #expect(receipt.message.contains("OpenReview"))
-        let requests = await mock.allRequests()
+        try await checkReplyRequests(mock.allRequests())
+        let replay = try await service.confirmReply(preview)
+        #expect(replay.id == receipt.id)
+        #expect(await mock.allRequests().count == 2)
+    }
+
+    private func checkReplyRequests(_ requests: [RecordedRequest]) throws {
         #expect(requests.count == 2)
         #expect(requests[0].operationID == "getInvitations")
         let editRequest = requests[1]
@@ -63,15 +65,12 @@ struct LiveServiceWriteTests {
         #expect(editRequest.path == "/notes/edits")
         #expect(editRequest.cookie == "openreview.accessToken=sample-token")
         let edit = try decodeEdit(editRequest.body)
-        #expect(edit.invitation == audience.identifier)
+        #expect(edit.invitation == replyAudience.identifier)
         #expect(edit.note?.text("comment") == "A live reply")
         #expect(edit.note?.readers == ["everyone"])
         #expect(edit.signatures == ["~Viewer1"])
         #expect(edit.note?.forum == "paper-1")
         #expect(edit.note?.replyto == "paper-1")
-        let replay = try await service.confirmReply(preview)
-        #expect(replay.id == receipt.id)
-        #expect(await mock.allRequests().count == 2)
     }
 
     @Test("Live reply writes are not retried on server failure")
@@ -91,13 +90,8 @@ struct LiveServiceWriteTests {
             configuration: approvedWriteConfig(),
             retryPolicy: RetryPolicy(maxAttempts: 3, sleep: { _ in })
         )
-        let audience = WriteAudience(
-            identifier: "LiveVenue/Submission1/-/Official_Comment",
-            displayName: "Official Comment",
-            detail: "Visible to everyone."
-        )
         let preview = try await service.prepareReply(
-            ReplyDraft(forumID: "paper-1", body: "A live reply", audience: audience)
+            ReplyDraft(forumID: "paper-1", body: "A live reply", audience: replyAudience)
         )
         await expectAltReviewError(
             { _ = try await service.confirmReply(preview) },
@@ -132,7 +126,13 @@ struct LiveServiceWriteTests {
         #expect(receipt.id == "edit-2")
         #expect(receipt.kind == .submission)
         #expect(!receipt.isMock)
-        let requests = await mock.allRequests()
+        try await checkSubmissionRequests(mock.allRequests())
+        let replay = try await service.confirmSubmission(preview)
+        #expect(replay.id == receipt.id)
+        #expect(await mock.allRequests().count == 4)
+    }
+
+    private func checkSubmissionRequests(_ requests: [RecordedRequest]) throws {
         #expect(requests.count == 4)
         #expect(requests[0].operationID == "getGroups")
         #expect(requests[1].operationID == "getInvitations")
@@ -149,9 +149,6 @@ struct LiveServiceWriteTests {
         #expect(edit.note?.text("pdf") == "/attachment/live.pdf")
         #expect(edit.note?.text("consent") == "I agree")
         #expect(edit.note?.readers == ["everyone"])
-        let replay = try await service.confirmSubmission(preview)
-        #expect(replay.id == receipt.id)
-        #expect(await mock.allRequests().count == 4)
     }
 
     @Test("Live attachment upload failure prevents note creation")

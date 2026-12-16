@@ -20,7 +20,6 @@ public struct TaskItem: Identifiable, Hashable, Codable, Sendable {
     public var isCompleted: Bool
 
     /// Creates a task item.
-    // swiftlint:disable:next function_parameter_count - reason: canonical public memberwise initializer required by the app contract
     public init(
         id: String,
         title: String,

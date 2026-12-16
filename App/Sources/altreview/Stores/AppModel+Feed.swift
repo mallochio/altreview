@@ -34,6 +34,9 @@ extension AppModel {
         feedIsLoadingMore = false
         feedError = nil
         let query = makeQuery(cursor: nil)
+        defer {
+            if feedRequestToken == token { feedIsLoading = false }
+        }
         do {
             let page = try await service.feed(query)
             guard feedRequestToken == token else {
@@ -44,19 +47,14 @@ extension AppModel {
             nextCursor = page.nextCursor
             totalCount = page.totalCount
             feedHasLoaded = true
-            feedIsLoading = false
         } catch is CancellationError {
-            guard feedRequestToken == token else {
-                return
-            }
-            feedIsLoading = false
+            return
         } catch {
             guard feedRequestToken == token else {
                 return
             }
             feedError = message(for: error)
             feedHasLoaded = true
-            feedIsLoading = false
         }
     }
 

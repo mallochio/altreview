@@ -58,16 +58,8 @@ struct SampleServiceReadTests {
         let approval = CapabilityState.requiresOfficialApproval(
             reason: "Live OpenReview reads require written official approval and a signed-in session."
         )
-        await expectCapabilityUnavailable(
-            { _ = try await service.feed(FeedQuery()) },
-            feature: .feed,
-            state: approval
-        )
-        await expectCapabilityUnavailable(
-            { _ = try await service.paper(id: "paper") },
-            feature: .paperReading,
-            state: approval
-        )
+        await expectCapabilityUnavailable({ _ = try await service.feed(FeedQuery()) }, feature: .feed, state: approval)
+        await expectCapabilityUnavailable({ _ = try await service.paper(id: "paper") }, feature: .paperReading, state: approval)
         let write = CapabilityState.requiresOfficialApproval(
             reason: "Live OpenReview writes require written official approval and explicit confirmation."
         )

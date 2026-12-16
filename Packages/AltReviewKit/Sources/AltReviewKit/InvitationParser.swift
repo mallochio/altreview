@@ -63,14 +63,10 @@ enum InvitationParser {
         else {
             return nil
         }
-        let content = note["content"]?.objectValue ?? [:]
-        let parsed = FormFieldParser.parse(content: content)
-        let invitationName = id.split(separator: "/").last.map(String.init) ?? id
-        let title = humanLabel(invitationName)
-        let description = descriptionString(from: invitation.description)
-        let instructions = description?.isEmpty == false
-            ? description ?? ""
-            : "Complete the required fields for \(title)."
+        let parsed = FormFieldParser.parse(content: note["content"]?.objectValue ?? [:])
+        let title = humanLabel(id.split(separator: "/").last.map(String.init) ?? id)
+        let description = descriptionString(from: invitation.description) ?? ""
+        let instructions = description.isEmpty ? "Complete the required fields for \(title)." : description
         return ParsedTemplate(
             invitationID: id,
             title: title,

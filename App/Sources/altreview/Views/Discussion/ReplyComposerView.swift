@@ -167,36 +167,41 @@ struct ReplyComposerView: View {
             selectedAudienceID = audience.identifier
             validationMessage = nil
         } label: {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isSelected ? theme.palette.accentText : theme.palette.textMuted)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(SafeContent.plainText(audience.displayName))
-                        .font(theme.typography.subheadline.weight(.semibold))
-                        .foregroundStyle(theme.palette.textPrimary)
-                    Text(SafeContent.plainText(audience.detail))
-                        .font(theme.typography.caption)
-                        .foregroundStyle(theme.palette.textSecondary)
-                        .multilineTextAlignment(.leading)
+            audienceLabel(audience, isSelected: isSelected)
+                .padding(12)
+                .frame(maxWidth: .infinity, minHeight: theme.layout.minTapTarget, alignment: .leading)
+                .background(
+                    isSelected ? theme.palette.surfaceSecondary : theme.palette.surface,
+                    in: RoundedRectangle(cornerRadius: theme.layout.controlCornerRadius, style: .continuous)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: theme.layout.controlCornerRadius, style: .continuous)
+                        .stroke(isSelected ? theme.palette.accent : theme.palette.line, lineWidth: isSelected ? 2 : 1)
                 }
-                Spacer(minLength: 0)
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, minHeight: theme.layout.minTapTarget, alignment: .leading)
-            .background(
-                isSelected ? theme.palette.surfaceSecondary : theme.palette.surface,
-                in: RoundedRectangle(cornerRadius: theme.layout.controlCornerRadius, style: .continuous)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: theme.layout.controlCornerRadius, style: .continuous)
-                    .stroke(isSelected ? theme.palette.accent : theme.palette.line, lineWidth: isSelected ? 2 : 1)
-            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Audience: \(audience.displayName)"))
         .accessibilityHint(Text(audience.detail))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// Displays the choice label and description beside the selection mark.
+    private func audienceLabel(_ audience: WriteAudience, isSelected: Bool) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(isSelected ? theme.palette.accentText : theme.palette.textMuted)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(SafeContent.plainText(audience.displayName))
+                    .font(theme.typography.subheadline.weight(.semibold))
+                    .foregroundStyle(theme.palette.textPrimary)
+                Text(SafeContent.plainText(audience.detail))
+                    .font(theme.typography.caption)
+                    .foregroundStyle(theme.palette.textSecondary)
+                    .multilineTextAlignment(.leading)
+            }
+            Spacer(minLength: 0)
+        }
     }
 
     /// The reply body editor.

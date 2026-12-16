@@ -70,7 +70,10 @@ struct WriteConfirmationSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             if let receipt {
-                receiptView(receipt)
+                WriteReceiptView(receipt: receipt) {
+                    onComplete(receipt)
+                    dismiss()
+                }
             } else {
                 previewView
             }
@@ -271,91 +274,21 @@ struct WriteConfirmationSheet: View {
         .background(theme.palette.sheetBackground)
     }
 
-    /// The receipt view shown after confirmation.
-    private func receiptView(_ receipt: WriteReceipt) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Image(systemName: "checkmark.seal.fill")
-                    .font(.system(size: 36, weight: .semibold))
-                    .foregroundStyle(theme.palette.success)
-                    .accessibilityHidden(true)
-                Text(receipt.isMock ? "Mock receipt recorded" : "Confirmed")
-                    .font(theme.typography.title)
-                    .foregroundStyle(theme.palette.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                Text(SafeContent.plainText(receipt.message))
-                    .font(theme.typography.body)
-                    .foregroundStyle(theme.palette.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if receipt.isMock {
-                    Text("Nothing was sent to OpenReview. This is a synthetic sample receipt.")
-                        .font(theme.typography.footnote)
-                        .foregroundStyle(theme.palette.textPrimary)
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(theme.palette.surfaceSecondary, in: RoundedRectangle(cornerRadius: theme.layout.controlCornerRadius, style: .continuous))
-                }
-                receiptDetails(receipt)
-                AppButton(title: "Done") {
-                    onComplete(receipt)
-                    dismiss()
-                }
-            }
-            .padding(.horizontal, theme.layout.contentInset)
-            .padding(.top, 24)
-            .padding(.bottom, 24)
-        }
-    }
-
-    /// The receipt metadata rows.
-    private func receiptDetails(_ receipt: WriteReceipt) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            detailRow(label: "Destination", value: receipt.destination)
-            detailRow(label: "Audience", value: "\(receipt.audience.displayName) — \(receipt.audience.detail)")
-            detailRow(label: "Receipt", value: receipt.id)
-            detailRow(label: "Accepted", value: receipt.acceptedAt.formatted(date: .abbreviated, time: .shortened))
-        }
-        .padding(theme.layout.cardPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(theme.palette.surface, in: RoundedRectangle(cornerRadius: theme.layout.cardCornerRadius, style: .continuous))
-    }
-
-    /// Renders one receipt detail row.
-    private func detailRow(label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(theme.typography.meta)
-                .foregroundStyle(theme.palette.textMuted)
-                .textCase(.uppercase)
-            Text(SafeContent.plainText(value))
-                .font(theme.typography.subheadline)
-                .foregroundStyle(theme.palette.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
     /// Confirms the preview once, blocking duplicate taps and preserving errors.
     private func confirm() async {
         guard !isSubmitting, !isExpired else {
             return
         }
         isSubmitting = true
+        defer { isSubmitting = false }
         errorMessage = nil
         do {
             receipt = try await confirmAction(preview)
-            isSubmitting = false
         } catch let error as AltReviewError {
             errorMessage = model.message(for: error)
-            if case .confirmationInvalid = error {
-                needsNewPreview = true
-            }
-            if case .previewExpired = error {
-                needsNewPreview = true
-            }
-            isSubmitting = false
+            needsNewPreview = error == .confirmationInvalid || error == .previewExpired
         } catch {
             errorMessage = model.message(for: error)
-            isSubmitting = false
         }
     }
 }

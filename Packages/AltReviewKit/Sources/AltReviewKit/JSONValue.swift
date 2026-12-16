@@ -83,40 +83,17 @@ enum JSONValue: Hashable, Sendable {
 
     /// Converts a loosely typed Foundation or OpenAPI value.
     static func from(_ value: Any?) -> JSONValue {
-        guard let value else {
-            return .null
+        switch value {
+        case let string as String: .string(string)
+        case let bool as Bool: .bool(bool)
+        case let int as Int: .number(Double(int))
+        case let double as Double: .number(double)
+        case let container as OpenAPIObjectContainer: .object(container.value.mapValues { from($0) })
+        case let container as OpenAPIArrayContainer: .array(container.value.map { from($0) })
+        case let array as [Any?]: .array(array.map { from($0) })
+        case let object as [String: Any?]: .object(object.mapValues { from($0) })
+        default: .null
         }
-        if let string = value as? String {
-            return .string(string)
-        }
-        if let bool = value as? Bool {
-            return .bool(bool)
-        }
-        if let int = value as? Int {
-            return .number(Double(int))
-        }
-        if let double = value as? Double {
-            return .number(double)
-        }
-        if let container = value as? OpenAPIObjectContainer {
-            return .object(container.value.mapValues { JSONValue.from($0) })
-        }
-        if let container = value as? OpenAPIArrayContainer {
-            return .array(container.value.map { JSONValue.from($0) })
-        }
-        if let array = value as? [Any?] {
-            return .array(array.map { JSONValue.from($0) })
-        }
-        if let array = value as? [Any] {
-            return .array(array.map { JSONValue.from($0) })
-        }
-        if let object = value as? [String: Any?] {
-            return .object(object.mapValues { JSONValue.from($0) })
-        }
-        if let object = value as? [String: Any] {
-            return .object(object.mapValues { JSONValue.from($0) })
-        }
-        return .null
     }
 }
 

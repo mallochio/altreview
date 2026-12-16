@@ -2,8 +2,10 @@
 import Foundation
 
 func encodeJSON(_ object: Any) -> String {
-    let data = try! JSONSerialization.data(withJSONObject: object)
-    return String(decoding: data, as: UTF8.self)
+    guard let data = try? JSONSerialization.data(withJSONObject: object), let json = String(data: data, encoding: .utf8) else {
+        preconditionFailure("Synthetic fixture is not valid JSON")
+    }
+    return json
 }
 
 func makePaperJSON(
@@ -103,44 +105,20 @@ func makeInvitationsResponse(_ invitations: [String]) -> String {
     "{\"count\":\(invitations.count),\"invitations\":[\(invitations.joined(separator: ","))]}"
 }
 
+private func invitationField(order: Int, label: String, parameters: [String: Any]) -> [String: Any] {
+    ["order": order, "description": label, "value": ["param": parameters]]
+}
+
 func makeSubmissionInvitationJSON(
     id: String = "LiveVenue/-/Submission",
     readers: [String] = ["everyone"]
 ) -> String {
     let fields: [String: Any] = [
-        "title": [
-            "order": 1,
-            "description": "Title",
-            "value": ["param": ["type": "string", "maxLength": 250]],
-        ],
-        "abstract": [
-            "order": 2,
-            "description": "Abstract",
-            "value": ["param": ["type": "string", "input": "textarea", "maxLength": 5000]],
-        ],
-        "authors": [
-            "order": 3,
-            "description": "Authors",
-            "value": ["param": ["type": "author{}"]],
-        ],
-        "consent": [
-            "order": 4,
-            "description": "Consent",
-            "value": ["param": [
-                "type": "string",
-                "input": "checkbox",
-                "enum": ["I agree"],
-            ]],
-        ],
-        "pdf": [
-            "order": 5,
-            "description": "PDF",
-            "value": ["param": [
-                "type": "file",
-                "extensions": ["pdf"],
-                "maxSize": 20,
-            ]],
-        ],
+        "title": invitationField(order: 1, label: "Title", parameters: ["type": "string", "maxLength": 250]),
+        "abstract": invitationField(order: 2, label: "Abstract", parameters: ["type": "string", "input": "textarea", "maxLength": 5000]),
+        "authors": invitationField(order: 3, label: "Authors", parameters: ["type": "author{}"]),
+        "consent": invitationField(order: 4, label: "Consent", parameters: ["type": "string", "input": "checkbox", "enum": ["I agree"]]),
+        "pdf": invitationField(order: 5, label: "PDF", parameters: ["type": "file", "extensions": ["pdf"], "maxSize": 20]),
     ]
     let edit: [String: Any] = [
         "signatures": ["${3/signatures}"],
@@ -164,15 +142,7 @@ func makeReplyInvitationJSON(
     id: String = "LiveVenue/Submission1/-/Official_Comment"
 ) -> String {
     let fields: [String: Any] = [
-        "comment": [
-            "order": 1,
-            "description": "Your comment.",
-            "value": ["param": [
-                "type": "string",
-                "maxLength": 5000,
-                "input": "textarea",
-            ]],
-        ],
+        "comment": invitationField(order: 1, label: "Your comment.", parameters: ["type": "string", "maxLength": 5000, "input": "textarea"]),
     ]
     let edit: [String: Any] = [
         "signatures": ["${3/signatures}"],

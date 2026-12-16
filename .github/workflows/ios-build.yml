@@ -28,4 +28,19 @@ jobs:
           test -n "$device"
           xcodebuild -project altreview.xcodeproj -scheme altreview \
             -destination "platform=iOS Simulator,id=$device" \
+            -derivedDataPath "$RUNNER_TEMP/altreview-build" \
             -skipPackagePluginValidation -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+          echo "SIMULATOR_UDID=$device" >> "$GITHUB_ENV"
+      - name: Launch and capture the sample feed
+        run: |
+          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+          xcrun simctl install "$SIMULATOR_UDID" "$RUNNER_TEMP/altreview-build/Build/Products/Debug-iphonesimulator/altreview.app"
+          xcrun simctl launch "$SIMULATOR_UDID" com.altreview.app
+          sleep 3
+          xcrun simctl io "$SIMULATOR_UDID" screenshot "$RUNNER_TEMP/sample-feed.png"
+      - name: Upload sample feed screenshot
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sample-feed
+          path: ${{ runner.temp }}/sample-feed.png
+          if-no-files-found: error

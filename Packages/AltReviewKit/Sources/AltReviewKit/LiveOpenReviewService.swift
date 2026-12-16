@@ -71,18 +71,9 @@ actor LiveOpenReviewService: AltReviewService {
         let page: Page<Paper>
         if isSearch {
             let term = !search.isEmpty ? search : topic
-            page = try await searchPapers(
-                term: term,
-                venueID: query.venueID,
-                offset: offset,
-                limit: query.limit
-            )
+            page = try await searchPapers(term: term, venueID: query.venueID, offset: offset, limit: query.limit)
         } else {
-            page = try await listPapers(
-                venueID: query.venueID,
-                offset: offset,
-                limit: query.limit
-            )
+            page = try await listPapers(venueID: query.venueID, offset: offset, limit: query.limit)
         }
         return Page(
             items: filterTopic(page.items, topic: topic),
@@ -189,24 +180,9 @@ actor LiveOpenReviewService: AltReviewService {
             case let .ok(response):
                 let body = try response.body.json
                 let notes = (body.notes ?? []).compactMap(OpenReviewNote.from)
-                let papers = notes.compactMap {
-                    LiveMapping.paper(from: $0, viewer: viewer)
-                }
-                return Page(
-                    items: papers,
-                    totalCount: body.count,
-                    nextCursor: Cursor.next(
-                        offset: offset,
-                        pageCount: notes.count,
-                        limit: limit,
-                        total: body.count
-                    )
-                )
+                return paperPage(notes, total: body.count, offset: offset, limit: limit, includesReplies: true)
             case let .default(statusCode, response):
-                throw APIErrorMapper.map(
-                    statusCode: statusCode,
-                    error: try? response.body.json
-                )
+                throw APIErrorMapper.map(statusCode: statusCode, error: try? response.body.json)
             }
         }
     }
@@ -233,24 +209,9 @@ actor LiveOpenReviewService: AltReviewService {
             case let .ok(response):
                 let body = try response.body.json
                 let notes = (body.notes ?? []).compactMap(OpenReviewNote.from)
-                let papers = notes
-                    .filter { $0.replyto == nil }
-                    .compactMap { LiveMapping.paper(from: $0, viewer: viewer) }
-                return Page(
-                    items: papers,
-                    totalCount: body.count,
-                    nextCursor: Cursor.next(
-                        offset: offset,
-                        pageCount: notes.count,
-                        limit: limit,
-                        total: body.count
-                    )
-                )
+                return paperPage(notes, total: body.count, offset: offset, limit: limit, includesReplies: false)
             case let .default(statusCode, response):
-                throw APIErrorMapper.map(
-                    statusCode: statusCode,
-                    error: try? response.body.json
-                )
+                throw APIErrorMapper.map(statusCode: statusCode, error: try? response.body.json)
             }
         }
     }
@@ -275,58 +236,11 @@ actor LiveOpenReviewService: AltReviewService {
         }
     }
 
-    /// Fetches all forum notes sequentially with bounded pages.
-    private func fetchForumNotes(forumID: String) async throws -> [OpenReviewNote] {
-        let limit = 1000
-        var offset = 0
-        var all: [OpenReviewNote] = []
-        for _ in 0 ..< 10 {
-            let page = try await fetchForumPage(
-                forumID: forumID,
-                offset: offset,
-                limit: limit
-            )
-            all.append(contentsOf: page.notes)
-            offset += page.notes.count
-            if page.notes.isEmpty || page.notes.count < limit {
-                break
-            }
-            if let total = page.total, offset >= total {
-                break
-            }
-        }
-        return all
-    }
-
-    /// Fetches one page of forum notes.
-    private func fetchForumPage(
-        forumID: String,
-        offset: Int,
-        limit: Int
-    ) async throws -> (notes: [OpenReviewNote], total: Int?) {
-        let input = Operations.GetNotes.Input(
-            query: .init(
-                forum: .init(value1: forumID),
-                sort: .tmdate_colon_asc,
-                limit: limit,
-                offset: offset,
-                count: true
-            )
-        )
-        return try await run {
-            let output = try await client.getNotes(input)
-            switch output {
-            case let .ok(response):
-                let body = try response.body.json
-                let notes = (body.notes ?? []).compactMap(OpenReviewNote.from)
-                return (notes, body.count)
-            case let .default(statusCode, response):
-                throw APIErrorMapper.map(
-                    statusCode: statusCode,
-                    error: try? response.body.json
-                )
-            }
-        }
+    /// Maps readable notes while advancing the cursor by the server page size.
+    private func paperPage(_ notes: [OpenReviewNote], total: Int?, offset: Int, limit: Int, includesReplies: Bool) -> Page<Paper> {
+        let papers = notes.filter { includesReplies || $0.replyto == nil }
+            .compactMap { LiveMapping.paper(from: $0, viewer: viewer) }
+        return Page(items: papers, totalCount: total, nextCursor: Cursor.next(offset: offset, pageCount: notes.count, limit: limit, total: total))
     }
 
     /// Filters papers by keyword or primary area.

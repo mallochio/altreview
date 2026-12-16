@@ -22,7 +22,6 @@ public struct CommentNode: Identifiable, Hashable, Codable, Sendable {
     public let isMock: Bool
 
     /// Creates a comment node.
-    // swiftlint:disable:next function_parameter_count - reason: canonical public memberwise initializer from the spec
     public init(
         id: String,
         forumID: String,

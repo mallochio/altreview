@@ -21,10 +21,7 @@ struct LiveServiceReadTests {
         let mock = MockTransport(responses: [
             MockResponse.json(makeNotesResponse([visible, hidden])),
         ])
-        let service = makeLiveService(
-            transport: mock,
-            configuration: approvedReadConfig()
-        )
+        let service = makeLiveService(transport: mock, configuration: approvedReadConfig())
         let page = try await service.feed(FeedQuery(venueID: "LiveVenue", limit: 10))
         #expect(page.items.count == 1)
         #expect(page.items[0].id == "paper-1")
@@ -86,18 +83,8 @@ struct LiveServiceReadTests {
     @Test("Live discussion builds a tree and excludes unreadable replies")
     func discussion() async throws {
         let forum = makePaperJSON(id: "paper-1")
-        let top = makeCommentJSON(
-            id: "c1",
-            forum: "paper-1",
-            parent: nil,
-            body: "Top comment"
-        )
-        let nested = makeCommentJSON(
-            id: "c2",
-            forum: "paper-1",
-            parent: "c1",
-            body: "Nested comment"
-        )
+        let top = makeCommentJSON(id: "c1", forum: "paper-1", parent: nil, body: "Top comment")
+        let nested = makeCommentJSON(id: "c2", forum: "paper-1", parent: "c1", body: "Nested comment")
         let hidden = encodeJSON([
             "id": "c3",
             "forum": "paper-1",
@@ -228,49 +215,15 @@ struct LiveServiceReadTests {
         #expect(await mock.allRequests().isEmpty)
     }
 
-    @Test("API errors map to public errors")
-    func apiErrors() async {
-        let mock = MockTransport(responses: [
-            MockResponse.json(
-                makeErrorResponse(
-                    status: 403,
-                    name: "ChallengeRequiredError",
-                    message: "Challenge required"
-                ),
-                statusCode: 403
-            ),
-            MockResponse.json(
-                makeErrorResponse(
-                    status: 403,
-                    name: "HumanVerificationRequiredError",
-                    message: "Verify"
-                ),
-                statusCode: 403
-            ),
-            MockResponse.json(
-                makeErrorResponse(
-                    status: 426,
-                    name: "ClientVersionError",
-                    message: "Upgrade"
-                ),
-                statusCode: 426
-            ),
-        ])
-        let service = makeLiveService(
-            transport: mock,
-            configuration: approvedReadConfig()
-        )
-        await expectAltReviewError(
-            { _ = try await service.paper(id: "p") },
-            equals: .unauthenticated
-        )
-        await expectAltReviewError(
-            { _ = try await service.paper(id: "p") },
-            equals: .accessDenied
-        )
-        await expectAltReviewError(
-            { _ = try await service.paper(id: "p") },
-            equals: .invalidInput("OpenReview rejected the client version.")
-        )
+    @Test("API errors map to public errors", arguments: [
+        (403, "ChallengeRequiredError", AltReviewError.unauthenticated),
+        (403, "HumanVerificationRequiredError", .accessDenied),
+        (426, "ClientVersionError", .invalidInput("OpenReview rejected the client version.")),
+    ])
+    func apiErrors(status: Int, name: String, expected: AltReviewError) async {
+        let body = makeErrorResponse(status: status, name: name, message: "Synthetic error")
+        let mock = MockTransport(responses: [MockResponse.json(body, statusCode: status)])
+        let service = makeLiveService(transport: mock, configuration: approvedReadConfig())
+        await expectAltReviewError({ _ = try await service.paper(id: "p") }, equals: expected)
     }
 }

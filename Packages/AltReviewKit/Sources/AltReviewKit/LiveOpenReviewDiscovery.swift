@@ -2,6 +2,36 @@ import Foundation
 import OpenReviewAPI
 
 extension LiveOpenReviewService {
+    /// Fetches all forum notes sequentially with bounded pages.
+    func fetchForumNotes(forumID: String) async throws -> [OpenReviewNote] {
+        let limit = 1000
+        var offset = 0
+        var all: [OpenReviewNote] = []
+        for _ in 0 ..< 10 {
+            let page = try await fetchForumPage(forumID: forumID, offset: offset, limit: limit)
+            all.append(contentsOf: page.notes)
+            offset += page.notes.count
+            if page.notes.count < limit || offset >= (page.total ?? Int.max) { break }
+        }
+        return all
+    }
+
+    /// Fetches one page of forum notes.
+    private func fetchForumPage(forumID: String, offset: Int, limit: Int) async throws -> (notes: [OpenReviewNote], total: Int?) {
+        let input = Operations.GetNotes.Input(
+            query: .init(forum: .init(value1: forumID), sort: .tmdate_colon_asc, limit: limit, offset: offset, count: true)
+        )
+        return try await run {
+            switch try await client.getNotes(input) {
+            case let .ok(response):
+                let body = try response.body.json
+                return ((body.notes ?? []).compactMap(OpenReviewNote.from), body.count)
+            case let .default(statusCode, response):
+                throw APIErrorMapper.map(statusCode: statusCode, error: try? response.body.json)
+            }
+        }
+    }
+
     /// Returns the live venue list.
     func venues() async throws -> [Venue] {
         try require(.venueList)
@@ -166,13 +196,8 @@ extension LiveOpenReviewService {
             let body = try response.body.json
             var deadlines: [String: Date] = [:]
             for invitation in body.invitations ?? [] {
-                if let id = invitation.id?.value1,
-                   let milliseconds = invitation.duedate?.value1
-                {
-                    deadlines[id] = Date(
-                        timeIntervalSince1970: Double(milliseconds) / 1000
-                    )
-                }
+                guard let id = invitation.id?.value1, let milliseconds = invitation.duedate?.value1 else { continue }
+                deadlines[id] = Date(timeIntervalSince1970: Double(milliseconds) / 1000)
             }
             return deadlines
         case let .default(statusCode, response):

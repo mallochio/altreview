@@ -21,11 +21,6 @@ private struct ThemeModifier: ViewModifier {
     /// Theme applied by the modifier.
     let theme: Theme
 
-    /// Creates a theme modifier.
-    init(theme: Theme) {
-        self.theme = theme
-    }
-
     /// Applies the theme to the modified view.
     func body(content: Content) -> some View {
         content

@@ -138,7 +138,6 @@ public struct WritePreview: Identifiable, Hashable, Codable, Sendable {
     public let isMock: Bool
 
     /// Creates a write preview.
-    // swiftlint:disable:next function_parameter_count - reason: canonical public memberwise initializer from the spec
     public init(
         id: String,
         kind: WriteKind,
@@ -190,7 +189,6 @@ public struct WriteReceipt: Identifiable, Hashable, Codable, Sendable {
     public let message: String
 
     /// Creates a write receipt.
-    // swiftlint:disable:next function_parameter_count - reason: canonical public memberwise initializer from the spec
     public init(
         id: String,
         kind: WriteKind,

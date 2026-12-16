@@ -18,7 +18,6 @@ public struct Venue: Identifiable, Hashable, Codable, Sendable {
     public let acceptsSubmissions: Bool
 
     /// Creates a venue value.
-    // swiftlint:disable:next function_parameter_count - reason: canonical public memberwise initializer from the spec
     public init(
         id: String,
         name: String,
@@ -56,7 +55,6 @@ public struct VenueForm: Identifiable, Hashable, Codable, Sendable {
     public let audienceSummary: String
 
     /// Creates a venue form.
-    // swiftlint:disable:next function_parameter_count - reason: canonical public memberwise initializer from the spec
     public init(
         id: String,
         venueID: String,
@@ -96,7 +94,6 @@ public struct VenueFormField: Identifiable, Hashable, Codable, Sendable {
     public let maxLength: Int?
 
     /// Creates a form field.
-    // swiftlint:disable:next function_parameter_count - reason: canonical public memberwise initializer from the spec
     public init(
         id: String,
         label: String,
@@ -178,7 +175,6 @@ public struct AttachmentRequirement: Identifiable, Hashable, Codable, Sendable {
     public let helpText: String?
 
     /// Creates an attachment requirement.
-    // swiftlint:disable:next function_parameter_count - reason: canonical public memberwise initializer from the spec
     public init(
         id: String,
         label: String,

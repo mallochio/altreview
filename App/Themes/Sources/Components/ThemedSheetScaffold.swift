@@ -20,7 +20,7 @@ public struct ThemedSheetScaffold<Content: View>: View {
     @Environment(\.theme) private var theme
 
     /// Creates a themed sheet scaffold.
-    public init( // swiftlint:disable:this function_parameter_count - reason: spec section 5 fixes the seven-parameter sheet scaffold signature
+    public init(
         title: String,
         onCancel: @escaping () -> Void,
         onConfirm: (() -> Void)?,
