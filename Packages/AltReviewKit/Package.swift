@@ -1,6 +1,7 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
+/// The AltReviewKit package definition.
 let package = Package(
     name: "AltReviewKit",
     platforms: [
@@ -29,6 +30,7 @@ let package = Package(
             name: "AltReviewKit",
             dependencies: [
                 "OpenReviewAPI",
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
             ]
         ),

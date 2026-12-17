@@ -11,12 +11,16 @@
 # line_length is disabled to mirror the E501 ignore in the Python stack.
 # SwiftLint's other default rules run as the community baseline, with --strict
 # in CI. Generated OpenReview client sources live in Packages/AltReviewKit/.build,
-# outside the included roots, so the whole tracked source tree is linted.
+# so the whole tracked app and package tree is linted, including Package.swift,
+# app tests, and themes.
 
 included:
-  - App/Sources
-  - Packages/AltReviewKit/Sources
-  - Packages/AltReviewKit/Tests
+  - App
+  - Packages/AltReviewKit
+
+excluded:
+  - Packages/AltReviewKit/.build
+  - Packages/AltReviewKit/.swiftpm
 
 disabled_rules:
   - line_length
@@ -37,6 +41,9 @@ function_parameter_count:
   error: 5
   ignores_default_parameters: false
 
+trailing_comma:
+  mandatory_comma: true
+
 missing_docs:
   warning: [open, public, internal, private, fileprivate]
 
@@ -55,7 +62,7 @@ custom_rules:
     severity: error
   suppression_needs_reason:
     name: "Suppression needs a reason"
-    regex: '(swiftlint|swiftformat):disable(:(this|next|previous))?(?![^\n]*- reason:)'
+    regex: '(swiftlint|swiftformat):disable(:(this|next|previous))?(?![^\n]*- reason:[ \t]*\S)'
     match_kinds: [comment]
     message: "suppression needs a reason: add ' - reason: <why>'"
     severity: error

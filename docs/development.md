@@ -24,7 +24,10 @@ Install once on a Mac:
 brew install xcodegen xcbeautify
 ```
 
-The lint/CI thread owns SwiftLint and SwiftFormat configuration. The current catalog picks for that thread are SwiftLint 0.65.1 and SwiftFormat 0.64.8, both compatible with Swift 6.4 / Xcode 27.2.
+SwiftLint 0.65.1 and SwiftFormat 0.64.8 are pinned in
+`.github/workflows/lint-policy.yml`, configured by `.swiftlint.yml` and
+`.swiftformat`, and run on every branch push and pull request to `main`. Both
+are compatible with Swift 6.4 / Xcode 27.2.
 
 Linux orbs cannot build or run iOS apps. `.agents/setup` installs Swiftly's Debian 12 prerequisites with apt, then installs the Swift 6.4.4 toolchain through Swiftly into the orb so the local package can be resolved and tested. No Mac runner was connected when this setup was created, so Xcode build and Simulator verification must run on macOS CI or a Mac runner.
 

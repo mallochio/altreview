@@ -4,8 +4,9 @@
 
 Swift adaptation of the personal lint policy (`mallochio/lint-policy` v0.4.4).
 It runs as the `Lint Policy` workflow with SwiftLint 0.65.1 and SwiftFormat
-0.64.8, and applies to `App/Sources` and `Packages/AltReviewKit`; tests under
-`Packages/AltReviewKit/Tests` are exempt from doc comments only.
+0.64.8, and applies to `App` and `Packages/AltReviewKit` (including
+`Package.swift`); tests under `App/Tests` and `Packages/AltReviewKit/Tests`
+are exempt from doc comments only.
 
 - No `//` or `/* */` comments in Swift. Doc comments (`///`, `/** */`) only.
   The allowed directives are `// MARK:`, `// swiftlint:`, `// swiftformat:`,
@@ -21,14 +22,18 @@ It runs as the `Lint Policy` workflow with SwiftLint 0.65.1 and SwiftFormat
   dependency, and existing repo helpers, and do not hand-roll idioms the
   platform already provides. No linter enforces this in Swift; review does.
 - No new `swiftlint:disable` or `swiftformat:disable` directive without a
-  trailing ` - reason: <why>`. Every suppression carries its reason in the
-  diff.
+  trailing ` - reason: <why>` and a non-empty reason. Every suppression
+  carries its reason in the diff.
 - Fix the code, not the check. The baseline in `.swiftlint-baseline.json`
-  records existing debt and can only shrink; explanatory comments are never
-  baselined. When the baseline check reports a stale entry, remove it and run
+  records existing debt and can only shrink; policy violations (comments,
+  suppressions without reasons, non-top-level imports) are never baselined.
+  CI compares the baseline against the base branch and fails if entries are
+  added. When the baseline check reports a stale entry, remove it and run
   `swiftlint lint --write-baseline .swiftlint-baseline.json`.
-- Run `swiftlint lint --strict --baseline .swiftlint-baseline.json` and
-  `swiftformat --lint .` before pushing, and report any check that cannot run.
+- Run `swiftlint lint --strict --baseline .swiftlint-baseline.json`,
+  `swiftformat --lint .`, and
+  `.github/scripts/verify-baseline.sh .swiftlint-baseline.json` before
+  pushing, and report any check that cannot run.
 
 Two Python-only hooks do not carry over: numeric guards are unnecessary
 because Swift's `Bool` is not numeric, and module-level assignment order has
@@ -45,5 +50,8 @@ no equivalent in Swift files without top-level statements.
   then
   `xcodebuild -project altreview.xcodeproj -scheme altreview -destination "id=$UDID" build | xcbeautify`.
 - Package tests: `swift test --package-path Packages/AltReviewKit`.
+- CI: `Lint Policy` runs on every branch push and on pull requests to `main`.
+  Merging to `main` requires the `altreview lint policy` check, package tests,
+  and the iOS build/test check through branch protection.
 - Linux orbs have no Xcode; `.agents/setup` installs Swift 6.4.4 via Swiftly
   and `.swift-version` pins it. Full details are in `docs/development.md`.

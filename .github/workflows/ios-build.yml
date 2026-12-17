@@ -1,0 +1,53 @@
+name: iOS Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-build:
+    name: altreview iOS build and tests
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Test package with synthetic fixtures
+        run: swift test --package-path Packages/AltReviewKit
+      - name: Generate project
+        run: xcodegen generate
+      - name: Build and test on iPhone Simulator
+        run: |
+          set -o pipefail
+          device=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | first | .udid // empty')
+          test -n "$device"
+          xcodebuild -project altreview.xcodeproj -scheme altreview \
+            -destination "platform=iOS Simulator,id=$device" \
+            -derivedDataPath "$RUNNER_TEMP/altreview-build" \
+            -skipPackagePluginValidation -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+          echo "SIMULATOR_UDID=$device" >> "$GITHUB_ENV"
+      - name: Launch and capture the sample feed in each theme
+        run: |
+          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+          xcrun simctl install "$SIMULATOR_UDID" "$RUNNER_TEMP/altreview-build/Build/Products/Debug-iphonesimulator/altreview.app"
+          mkdir -p "$RUNNER_TEMP/sample-feed"
+          for theme in margin nocturne tempo; do
+            xcrun simctl launch --terminate-running-process "$SIMULATOR_UDID" com.altreview.app -altreview.theme.v1 "$theme"
+            sleep 3
+            xcrun simctl io "$SIMULATOR_UDID" screenshot "$RUNNER_TEMP/sample-feed/$theme.png"
+          done
+      - name: Upload sample feed screenshots
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sample-feed
+          path: ${{ runner.temp }}/sample-feed/*.png
+          if-no-files-found: error
