@@ -21,15 +21,35 @@ altreview is a SwiftUI iOS app generated with XcodeGen and backed by a local Swi
 Install once on a Mac:
 
 ```bash
-brew install xcodegen xcbeautify
+brew install xcodegen xcbeautify just jq gh
 ```
 
-SwiftLint 0.65.1 and SwiftFormat 0.64.8 are pinned in
-`.github/workflows/lint-policy.yml`, configured by `.swiftlint.yml` and
-`.swiftformat`, and run on every branch push and pull request to `main`. Both
-are compatible with Swift 6.4 / Xcode 27.2.
+Install [SwiftLint 0.65.1](https://github.com/realm/SwiftLint/releases/tag/0.65.1)
+and [SwiftFormat 0.64.8](https://github.com/nicklockwood/SwiftFormat/releases/tag/0.64.8)
+on `PATH`. On Linux, use the static SwiftLint binary and point
+`LINUX_SOURCEKIT_LIB_PATH` at the Swift toolchain's `usr/lib` directory if
+SourceKit is not found. Install [just](https://github.com/casey/just), `jq`, and
+the authenticated GitHub CLI on Linux as well.
 
 Linux orbs cannot build or run iOS apps. `.agents/setup` installs Swiftly's Debian 12 prerequisites with apt, then installs the Swift 6.4.4 toolchain through Swiftly into the orb so the local package can be resolved and tested. No Mac runner was connected when this setup was created, so Xcode build and Simulator verification must run on macOS CI or a Mac runner.
+
+## Check and sign off locally
+
+```bash
+gh extension install basecamp/gh-signoff --pin v0.4.1
+just install-hooks
+```
+
+The hook runs strict lint and formatting on commits that touch app or package
+sources or policy files. Stage or set aside other changes first so the hook
+sees the intended commit. `just check` also verifies the baseline against
+`origin/main` and runs the synthetic package tests.
+
+Push the branch and run `just signoff` from its clean checkout. The recipe
+reruns `just check` and posts `signoff/local` to that exact commit only after
+every check passes. Run it again after each push that changes the PR head.
+GitHub Actions still builds and tests the iOS app on a hosted Simulator for
+PRs to `main`. Both the local signoff and the native check must pass to merge.
 
 ## Generate and build
 
@@ -46,7 +66,7 @@ Run package tests on any Swift 6.2+ toolchain:
 swift test --package-path Packages/AltReviewKit
 ```
 
-The app scheme also includes the package tests:
+The app scheme runs the app-model tests on an iPhone Simulator:
 
 ```bash
 xcodebuild -project altreview.xcodeproj -scheme altreview \
