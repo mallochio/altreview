@@ -3,7 +3,7 @@
 ## Code Policy
 
 Swift adaptation of the personal lint policy (`mallochio/lint-policy` v0.4.4).
-It runs as the `Lint Policy` workflow with SwiftLint 0.65.1 and SwiftFormat
+It runs locally with SwiftLint 0.65.1 and SwiftFormat
 0.64.8, and applies to `App` and `Packages/AltReviewKit` (including
 `Package.swift`); tests under `App/Tests` and `Packages/AltReviewKit/Tests`
 are exempt from doc comments only.
@@ -50,8 +50,9 @@ no equivalent in Swift files without top-level statements.
   then
   `xcodebuild -project altreview.xcodeproj -scheme altreview -destination "id=$UDID" build | xcbeautify`.
 - Package tests: `swift test --package-path Packages/AltReviewKit`.
-- CI: `Lint Policy` runs on every branch push and on pull requests to `main`.
-  Merging to `main` requires the `altreview lint policy` check, package tests,
-  and the iOS build/test check through branch protection.
+- Before the first commit, run `just install-hooks` to enable local lint.
+- Push the branch, then run `just signoff` on its clean head. Merging to
+  `main` requires `signoff/local` and the hosted `altreview iOS build and tests`
+  check. See `docs/development.md` for setup.
 - Linux orbs have no Xcode; `.agents/setup` installs Swift 6.4.4 via Swiftly
   and `.swift-version` pins it. Full details are in `docs/development.md`.

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if git diff --cached --quiet -- App Packages/AltReviewKit .swiftlint.yml .swiftlint-baseline.json .swiftformat justfile .githooks; then
+    exit 0
+fi
+
+if ! git diff --quiet || [[ -n $(git ls-files --others --exclude-standard) ]]; then
+    echo 'Stage or set aside unstaged and untracked changes so lint checks exactly what you commit.' >&2
+    exit 1
+fi
+
+exec just lint

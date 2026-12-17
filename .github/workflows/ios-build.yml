@@ -1,8 +1,6 @@
 name: iOS Build
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
 
@@ -21,8 +19,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install XcodeGen
         run: brew install xcodegen
-      - name: Test package with synthetic fixtures
-        run: swift test --package-path Packages/AltReviewKit
       - name: Generate project
         run: xcodegen generate
       - name: Build and test on iPhone Simulator
