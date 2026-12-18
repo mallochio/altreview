@@ -20,6 +20,7 @@ struct VenuesView: View {
             .padding(theme.layout.contentInset)
         }
         .background(theme.palette.background.ignoresSafeArea())
+        .tabBarClearance()
         .navigationTitle("Conferences")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.loadVenues() }

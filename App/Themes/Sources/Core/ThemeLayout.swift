@@ -40,6 +40,8 @@ public struct ThemeLayout: Sendable {
     public let toastBottomInset: CGFloat
     /// Tab bar treatment for the theme.
     public let tabBarStyle: ThemeTabBarStyle
+    /// Tab bar height above the bottom safe area.
+    public let tabBarHeight: CGFloat
     /// Whether primary buttons use a capsule shape.
     public let buttonIsCapsule: Bool
     /// Shape used by circular or rounded icon buttons.
