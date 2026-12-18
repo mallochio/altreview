@@ -64,6 +64,7 @@ struct FeedView: View {
             .padding(.bottom, 32)
         }
         .background(Color.clear)
+        .tabBarScrollEdge()
         .toolbar(.hidden, for: .navigationBar)
         .refreshable {
             await model.reloadFeed()

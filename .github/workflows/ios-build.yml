@@ -36,10 +36,13 @@ jobs:
           xcrun simctl bootstatus "$SIMULATOR_UDID" -b
           xcrun simctl install "$SIMULATOR_UDID" "$RUNNER_TEMP/altreview-build/Build/Products/Debug-iphonesimulator/altreview.app"
           mkdir -p "$RUNNER_TEMP/sample-feed"
-          for theme in margin nocturne tempo; do
-            xcrun simctl launch --terminate-running-process "$SIMULATOR_UDID" com.altreview.app -altreview.theme.v1 "$theme"
-            sleep 3
-            xcrun simctl io "$SIMULATOR_UDID" screenshot "$RUNNER_TEMP/sample-feed/$theme.png"
+          for size in large accessibility-extra-large; do
+            xcrun simctl ui "$SIMULATOR_UDID" content_size "$size"
+            for theme in margin nocturne tempo; do
+              xcrun simctl launch --terminate-running-process "$SIMULATOR_UDID" com.altreview.app -altreview.theme.v1 "$theme"
+              sleep 3
+              xcrun simctl io "$SIMULATOR_UDID" screenshot "$RUNNER_TEMP/sample-feed/$theme-$size.png"
+            done
           done
       - name: Upload sample feed screenshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

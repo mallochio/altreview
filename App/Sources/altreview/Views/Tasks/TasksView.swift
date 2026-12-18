@@ -66,6 +66,7 @@ struct TasksView: View {
             .padding(theme.layout.contentInset)
         }
         .background(theme.palette.background.ignoresSafeArea())
+        .tabBarScrollEdge()
         .toolbar(.hidden, for: .navigationBar)
     }
 
