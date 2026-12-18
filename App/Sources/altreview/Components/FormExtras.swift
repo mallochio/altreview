@@ -142,11 +142,15 @@ struct SheetHeaderView: View {
                 .foregroundStyle(theme.palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
-            Button("Cancel", action: onCancel)
-                .font(theme.typography.body.weight(.semibold))
-                .foregroundStyle(theme.palette.accentText)
-                .frame(minWidth: 44, minHeight: 44)
-                .accessibilityLabel(Text("Cancel"))
+            Button(action: onCancel) {
+                Text("Cancel")
+                    .font(theme.typography.body.weight(.semibold))
+                    .foregroundStyle(theme.palette.accentText)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Cancel"))
         }
         .padding(.horizontal, theme.layout.contentInset)
         .padding(.top, 16)
