@@ -51,8 +51,10 @@ no equivalent in Swift files without top-level statements.
   `xcodebuild -project altreview.xcodeproj -scheme altreview -destination "id=$UDID" build | xcbeautify`.
 - Package tests: `swift test --package-path Packages/AltReviewKit`.
 - Before the first commit, run `just install-hooks` to enable local lint.
-- Push the branch, then run `just signoff` on its clean head. Merging to
-  `main` requires `signoff/local` and the hosted `altreview iOS build and tests`
-  check. See `docs/development.md` for setup.
+- Push the branch, then run `just signoff` on its clean head. On a Mac,
+  `just ios` runs the Simulator build, app tests, and launch/screenshot checks
+  on a clean head, and `just signoff ios` posts `signoff/ios` for that commit.
+  Merging to `main` requires `signoff/local` and the hosted
+  `altreview iOS build and tests` check. See `docs/development.md` for setup.
 - Linux orbs have no Xcode; `.agents/setup` installs Swift 6.4.4 via Swiftly
   and `.swift-version` pins it. Full details are in `docs/development.md`.

@@ -51,6 +51,15 @@ every check passes. Run it again after each push that changes the PR head.
 GitHub Actions still builds and tests the iOS app on a hosted Simulator for
 PRs to `main`. Both the local signoff and the native check must pass to merge.
 
+On a Mac with Xcode and an available iPhone Simulator, `just ios` checks for a
+clean checkout, runs `xcodegen generate`, runs `just check`, runs the app tests
+on the first available iPhone Simulator, and launches the sample feed in every
+theme at default and accessibility-extra-large text sizes, saving screenshots
+under the gitignored `build/ios/sample-feed/` directory. `just signoff ios`
+runs the same verification and posts `signoff/ios` to that exact commit.
+`just signoff` still runs `just check` and posts `signoff/local`; update the
+`main` ruleset separately if it should require `signoff/ios`.
+
 ## Generate and build
 
 ```bash
