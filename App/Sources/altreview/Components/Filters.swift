@@ -74,6 +74,7 @@ struct AppTopicChip: View {
                     isSelected ? theme.palette.selectedControlBackground : theme.palette.chipBackground,
                     in: RoundedRectangle(cornerRadius: theme.layout.chipCornerRadius, style: .continuous)
                 )
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(title))
