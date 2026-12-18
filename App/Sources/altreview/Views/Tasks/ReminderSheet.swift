@@ -95,7 +95,12 @@ struct ReminderSheet: View {
             }
             if hasReminder || task.dueDate != nil {
                 AppButton(title: "Add to Calendar", style: .secondary, isEnabled: !isWorking) {
-                    Task { await perform { await model.showCalendarResult(taskID: task.id) } }
+                    Task {
+                        await perform {
+                            await model.showCalendarResult(taskID: task.id)
+                            dismiss()
+                        }
+                    }
                 }
                 AppButton(title: "Export .ics", style: .secondary, isEnabled: !isWorking) {
                     Task { await exportFile() }
