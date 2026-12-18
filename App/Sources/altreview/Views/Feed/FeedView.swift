@@ -63,7 +63,7 @@ struct FeedView: View {
             .padding(.top, 8)
             .padding(.bottom, 32)
         }
-        .background(Color.clear)
+        .background(theme.palette.background.ignoresSafeArea())
         .tabBarScrollEdge()
         .toolbar(.hidden, for: .navigationBar)
         .refreshable {

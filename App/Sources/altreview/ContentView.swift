@@ -32,6 +32,9 @@ struct ContentView: View {
             .toolbarBackground(.visible, for: .tabBar)
             toastOverlay(theme: theme)
         }
+        .overlay(alignment: .top) {
+            StatusBarBackdrop()
+        }
         .animation(theme.motion.toastAnimation(reduceMotion: reduceMotion), value: model.toast)
         .theme(theme)
         .sheet(isPresented: $showSettings) {
