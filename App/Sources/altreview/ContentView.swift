@@ -19,6 +19,8 @@ struct ContentView: View {
     @State private var tasksPath = NavigationPath()
     /// Whether the active destination hides the themed tab bar.
     @State private var hidesTabBar = false
+    /// The rendered tab bar height reported by the themed bar.
+    @State private var tabBarHeight: CGFloat = 0
 
     /// The root view content.
     var body: some View {
@@ -39,7 +41,11 @@ struct ContentView: View {
             StatusBarBackdrop()
         }
         .animation(theme.motion.toastAnimation(reduceMotion: reduceMotion), value: model.toast)
+        .environment(\.appTabBarHeight, tabBarHeight > 0 ? tabBarHeight : nil)
         .theme(theme)
+        .onPreferenceChange(TabBarHeightPreferenceKey.self) { height in
+            if height > 0 { tabBarHeight = height }
+        }
         .sheet(isPresented: $showSettings) {
             SettingsView()
                 .environment(themeStore)
@@ -131,9 +137,15 @@ struct ContentView: View {
         if let toast = model.toast {
             AppToastView(message: toast)
                 .padding(.horizontal, theme.layout.contentInset)
-                .padding(.bottom, theme.layout.toastBottomInset)
+                .padding(.bottom, toastBottomInset(theme))
                 .transition(theme.motion.toastTransition(reduceMotion: reduceMotion))
         }
+    }
+
+    /// Keeps the toast above a tab bar that grows with Dynamic Type.
+    private func toastBottomInset(_ theme: Theme) -> CGFloat {
+        let measured = tabBarHeight > 0 ? tabBarHeight : theme.layout.tabBarHeight
+        return theme.layout.toastBottomInset + max(0, measured - theme.layout.tabBarHeight)
     }
 }
 

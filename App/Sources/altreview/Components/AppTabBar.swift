@@ -1,5 +1,16 @@
 import SwiftUI
 
+/// Reports the rendered height of the themed tab bar.
+struct TabBarHeightPreferenceKey: PreferenceKey {
+    /// No height before the bar lays out.
+    static let defaultValue: CGFloat = 0
+
+    /// Keeps the tallest height reported by a bar.
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 /// The themed bottom tab bar for switching between Read and Tasks.
 struct AppTabBar: View {
     /// Currently selected primary tab.
@@ -19,7 +30,11 @@ struct AppTabBar: View {
                 floatingDock
             }
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .background {
+            GeometryReader { proxy in
+                Color.clear.preference(key: TabBarHeightPreferenceKey.self, value: proxy.size.height)
+            }
+        }
     }
 
     /// A full-width bar with a hairline top edge for Margin and Nocturne.
@@ -150,8 +165,7 @@ struct AppTabBar: View {
     /// The pending task count badge.
     private func badgeView(_ count: Int) -> some View {
         Text(count > 99 ? "99+" : "\(count)")
-            .font(.caption2.weight(.bold))
-            .monospacedDigit()
+            .font(theme.typography.caption.weight(.bold))
             .foregroundStyle(theme.palette.tabBarBadgeForeground)
             .padding(.horizontal, 5)
             .frame(minWidth: 18, minHeight: 18)
