@@ -17,6 +17,8 @@ struct ContentView: View {
     @State private var readPath = NavigationPath()
     /// The Tasks navigation path.
     @State private var tasksPath = NavigationPath()
+    /// Whether the active destination hides the themed tab bar.
+    @State private var hidesTabBar = false
 
     /// The root view content.
     var body: some View {
@@ -28,8 +30,9 @@ struct ContentView: View {
             }
             .tint(theme.palette.accent)
             .background(theme.palette.background.ignoresSafeArea())
-            .toolbarBackground(theme.palette.tabBarBackground, for: .tabBar)
-            .toolbarBackground(.visible, for: .tabBar)
+            if !hidesTabBar {
+                tabBar
+            }
             toastOverlay(theme: theme)
         }
         .animation(theme.motion.toastAnimation(reduceMotion: reduceMotion), value: model.toast)
@@ -57,6 +60,7 @@ struct ContentView: View {
                     readDestination(route)
                 }
         }
+        .toolbar(.hidden, for: .tabBar)
         .tabItem {
             Label("Read", systemImage: "book")
         }
@@ -78,11 +82,16 @@ struct ContentView: View {
                 readDestination(route)
             }
         }
+        .toolbar(.hidden, for: .tabBar)
         .tabItem {
             Label("Tasks", systemImage: "checklist")
         }
-        .badge(model.pendingTaskCount)
         .tag(AppTab.tasks)
+    }
+
+    /// The themed tab bar inset shared by both primary tabs.
+    private var tabBar: some View {
+        AppTabBar(selection: $selectedTab, pendingCount: model.pendingTaskCount)
     }
 
     /// Resolves a Read navigation route.
@@ -91,6 +100,8 @@ struct ContentView: View {
         switch route {
         case let .paper(paper):
             PaperReaderView(paper: paper)
+                .onAppear { hidesTabBar = true }
+                .onDisappear { hidesTabBar = false }
         case let .discussion(paper):
             DiscussionView(paper: paper)
         case .venues:
@@ -106,6 +117,8 @@ struct ContentView: View {
         switch route {
         case let .paper(id):
             PaperLoaderView(paperID: id)
+                .onAppear { hidesTabBar = true }
+                .onDisappear { hidesTabBar = false }
         }
     }
 
