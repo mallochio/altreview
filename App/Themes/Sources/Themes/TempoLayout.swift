@@ -22,6 +22,7 @@ extension ThemeLayout {
         listRowSpacing: 10,
         toastBottomInset: 92,
         tabBarStyle: .floatingDock,
+        tabBarHeight: 74,
         buttonIsCapsule: true,
         iconButtonShape: .circle,
         searchBorderWidth: 1.5,

@@ -176,21 +176,20 @@ struct AppPaperShelfTile: View {
         VStack(alignment: .leading, spacing: 8) {
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 8) {
-                    ZStack(alignment: .topLeading) {
-                        RoundedRectangle(cornerRadius: theme.layout.cardCornerRadius, style: .continuous)
-                            .fill(coverColor)
-                            .frame(height: 112)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(AppPaperPresentation.coverCode(for: paper))
-                                .font(theme.typography.coverInitials)
-                                .foregroundStyle(Color(hex: 0x201C15))
-                            Spacer(minLength: 0)
-                            Text(AppPaperPresentation.coverMeta(for: paper))
-                                .font(theme.typography.caption)
-                                .foregroundStyle(Color(hex: 0x201C15).opacity(0.8))
-                        }
-                        .padding(10)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(AppPaperPresentation.coverCode(for: paper))
+                            .font(theme.typography.coverInitials)
+                            .foregroundStyle(Color(hex: 0x201C15))
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(AppPaperPresentation.coverMeta(for: paper))
+                            .font(theme.typography.caption)
+                            .foregroundStyle(Color(hex: 0x201C15).opacity(0.8))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
+                    .padding(10)
+                    .background(coverColor, in: RoundedRectangle(cornerRadius: theme.layout.cardCornerRadius, style: .continuous))
                     Text(SafeContent.plainText(paper.title))
                         .font(theme.typography.rowTitle)
                         .foregroundStyle(theme.palette.textPrimary)

@@ -22,6 +22,7 @@ extension ThemeLayout {
         listRowSpacing: 0,
         toastBottomInset: 62,
         tabBarStyle: .standard,
+        tabBarHeight: 59,
         buttonIsCapsule: false,
         iconButtonShape: .circle,
         searchBorderWidth: 1,

@@ -50,6 +50,7 @@ struct DiscussionView: View {
         .background(theme.palette.background)
         .navigationTitle("Discussion")
         .navigationBarTitleDisplayMode(.inline)
+        .tabBarClearance()
         .safeAreaInset(edge: .bottom) {
             replyBar
         }

@@ -60,20 +60,13 @@ struct ReminderSheet: View {
         .foregroundStyle(theme.palette.textPrimary)
     }
 
-    /// Three presets that fill the editable date and time.
+    /// Presets that fill the editable date and time.
     private var presets: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack { presetButtons }
-            VStack(alignment: .leading) { presetButtons }
+        PresetButtonsLayout(spacing: 8) {
+            preset("In 3 hours") { ReminderDates.inThreeHours() }
+            preset("Tomorrow, 9 AM") { ReminderDates.tomorrowAtNine() }
+            preset("In 3 days") { ReminderDates.inThreeDays() }
         }
-    }
-
-    /// Presets shared between compact and large-text layouts.
-    @ViewBuilder
-    private var presetButtons: some View {
-        preset("In 3 hours") { ReminderDates.inThreeHours() }
-        preset("Tomorrow, 9 AM") { ReminderDates.tomorrowAtNine() }
-        preset("In 3 days") { ReminderDates.inThreeDays() }
     }
 
     /// A preset that evaluates its time when tapped.
@@ -95,7 +88,12 @@ struct ReminderSheet: View {
             }
             if hasReminder || task.dueDate != nil {
                 AppButton(title: "Add to Calendar", style: .secondary, isEnabled: !isWorking) {
-                    Task { await perform { await model.showCalendarResult(taskID: task.id) } }
+                    Task {
+                        await perform {
+                            await model.showCalendarResult(taskID: task.id)
+                            dismiss()
+                        }
+                    }
                 }
                 AppButton(title: "Export .ics", style: .secondary, isEnabled: !isWorking) {
                     Task { await exportFile() }
@@ -153,5 +151,68 @@ struct ReminderSheet: View {
         isWorking = true
         defer { isWorking = false }
         await action()
+    }
+}
+
+/// Lays reminder presets out in a row when they fit and stacks them otherwise.
+private struct PresetButtonsLayout: Layout {
+    /// Space between preset buttons.
+    let spacing: CGFloat
+
+    /// The intrinsic size of each button.
+    private func intrinsicSizes(of subviews: Subviews) -> [CGSize] {
+        subviews.map { $0.sizeThatFits(.unspecified) }
+    }
+
+    /// The size of a single horizontal row.
+    private func rowSize(_ sizes: [CGSize]) -> CGSize {
+        let width = sizes.reduce(0) { $0 + $1.width } + spacing * CGFloat(max(0, sizes.count - 1))
+        let height = sizes.map(\.height).max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    /// The size of a vertical stack.
+    private func columnSize(_ sizes: [CGSize]) -> CGSize {
+        let width = sizes.map(\.width).max() ?? 0
+        let height = sizes.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, sizes.count - 1))
+        return CGSize(width: width, height: height)
+    }
+
+    /// Chooses a row when it fits, otherwise stacks the buttons.
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        let sizes = intrinsicSizes(of: subviews)
+        let row = rowSize(sizes)
+        let available = proposal.width ?? .infinity
+        return row.width <= available
+            ? CGSize(width: proposal.width ?? row.width, height: row.height)
+            : columnSize(sizes)
+    }
+
+    /// Places the buttons in the layout chosen by ``sizeThatFits``.
+    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+        let sizes = intrinsicSizes(of: subviews)
+        if rowSize(sizes).width <= bounds.width + 0.5 {
+            placeHorizontally(subviews, sizes: sizes, in: bounds)
+        } else {
+            placeVertically(subviews, sizes: sizes, in: bounds)
+        }
+    }
+
+    /// Lays the buttons out left to right.
+    private func placeHorizontally(_ subviews: Subviews, sizes: [CGSize], in bounds: CGRect) {
+        var originX = bounds.minX
+        for (subview, size) in zip(subviews, sizes) {
+            subview.place(at: CGPoint(x: originX, y: bounds.minY), proposal: ProposedViewSize(size))
+            originX += size.width + spacing
+        }
+    }
+
+    /// Lays the buttons out top to bottom.
+    private func placeVertically(_ subviews: Subviews, sizes: [CGSize], in bounds: CGRect) {
+        var originY = bounds.minY
+        for (subview, size) in zip(subviews, sizes) {
+            subview.place(at: CGPoint(x: bounds.minX, y: originY), proposal: ProposedViewSize(size))
+            originY += size.height + spacing
+        }
     }
 }
