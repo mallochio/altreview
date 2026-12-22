@@ -40,7 +40,7 @@ extension ThemePalette {
         selectionText: Color(hex: 0x0A0C0D),
         scrim: Color(hex: 0x080A0C, opacity: 0.46),
         navBackground: Color(hex: 0x0A0C0D, opacity: 0.88),
-        tabBarBackground: Color(hex: 0x0D1012, opacity: 0.95),
+        tabBarBackground: Color(hex: 0x0D1012),
         tabBarActiveBackground: Color(hex: 0xC8FF5A),
         tabBarActiveForeground: Color(hex: 0x0A0C0D),
         tabBarInactive: Color(hex: 0x98A39D),
