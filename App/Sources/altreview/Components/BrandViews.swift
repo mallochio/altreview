@@ -71,6 +71,8 @@ struct BrandWordmarkView: View {
             Text("altreview")
                 .font(theme.typography.wordmark)
                 .foregroundStyle(theme.palette.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("altreview")

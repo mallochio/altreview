@@ -17,6 +17,10 @@ struct ContentView: View {
     @State private var readPath = NavigationPath()
     /// The Tasks navigation path.
     @State private var tasksPath = NavigationPath()
+    /// Whether the active destination hides the themed tab bar.
+    @State private var hidesTabBar = false
+    /// The rendered tab bar height reported by the themed bar.
+    @State private var tabBarHeight: CGFloat = 0
 
     /// The root view content.
     var body: some View {
@@ -28,12 +32,20 @@ struct ContentView: View {
             }
             .tint(theme.palette.accent)
             .background(theme.palette.background.ignoresSafeArea())
-            .toolbarBackground(theme.palette.tabBarBackground, for: .tabBar)
-            .toolbarBackground(.visible, for: .tabBar)
+            if !hidesTabBar {
+                tabBar
+            }
             toastOverlay(theme: theme)
         }
+        .overlay(alignment: .top) {
+            StatusBarBackdrop()
+        }
         .animation(theme.motion.toastAnimation(reduceMotion: reduceMotion), value: model.toast)
+        .environment(\.appTabBarHeight, tabBarHeight > 0 ? tabBarHeight : nil)
         .theme(theme)
+        .onPreferenceChange(TabBarHeightPreferenceKey.self) { height in
+            if height > 0 { tabBarHeight = height }
+        }
         .sheet(isPresented: $showSettings) {
             SettingsView()
                 .environment(themeStore)
@@ -57,6 +69,7 @@ struct ContentView: View {
                     readDestination(route)
                 }
         }
+        .toolbar(.hidden, for: .tabBar)
         .tabItem {
             Label("Read", systemImage: "book")
         }
@@ -78,11 +91,16 @@ struct ContentView: View {
                 readDestination(route)
             }
         }
+        .toolbar(.hidden, for: .tabBar)
         .tabItem {
             Label("Tasks", systemImage: "checklist")
         }
-        .badge(model.pendingTaskCount)
         .tag(AppTab.tasks)
+    }
+
+    /// The themed tab bar inset shared by both primary tabs.
+    private var tabBar: some View {
+        AppTabBar(selection: $selectedTab, pendingCount: model.pendingTaskCount)
     }
 
     /// Resolves a Read navigation route.
@@ -91,6 +109,8 @@ struct ContentView: View {
         switch route {
         case let .paper(paper):
             PaperReaderView(paper: paper)
+                .onAppear { hidesTabBar = true }
+                .onDisappear { hidesTabBar = false }
         case let .discussion(paper):
             DiscussionView(paper: paper)
         case .venues:
@@ -106,6 +126,8 @@ struct ContentView: View {
         switch route {
         case let .paper(id):
             PaperLoaderView(paperID: id)
+                .onAppear { hidesTabBar = true }
+                .onDisappear { hidesTabBar = false }
         }
     }
 
@@ -115,9 +137,15 @@ struct ContentView: View {
         if let toast = model.toast {
             AppToastView(message: toast)
                 .padding(.horizontal, theme.layout.contentInset)
-                .padding(.bottom, theme.layout.toastBottomInset)
+                .padding(.bottom, toastBottomInset(theme))
                 .transition(theme.motion.toastTransition(reduceMotion: reduceMotion))
         }
+    }
+
+    /// Keeps the toast above a tab bar that grows with Dynamic Type.
+    private func toastBottomInset(_ theme: Theme) -> CGFloat {
+        let measured = tabBarHeight > 0 ? tabBarHeight : theme.layout.tabBarHeight
+        return theme.layout.toastBottomInset + max(0, measured - theme.layout.tabBarHeight)
     }
 }
 

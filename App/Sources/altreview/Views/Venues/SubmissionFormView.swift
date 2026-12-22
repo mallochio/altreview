@@ -41,6 +41,7 @@ struct SubmissionFormView: View {
     var body: some View {
         ScrollView { content.padding(theme.layout.contentInset) }
             .background(theme.palette.background.ignoresSafeArea())
+            .tabBarClearance()
             .navigationTitle("Submit paper")
             .navigationBarTitleDisplayMode(.inline)
             .task { await load() }

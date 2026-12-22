@@ -9,6 +9,8 @@ struct FeedPapersView: View {
     @Environment(\.theme) private var theme
     /// The shared application model.
     @Environment(AppModel.self) private var model
+    /// The active Dynamic Type size.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// Renders the paper layout and pagination.
     var body: some View {
@@ -73,7 +75,16 @@ struct FeedPapersView: View {
         }
     }
 
-    /// Renders Tempo's hero and two-column shelf.
+    /// The Tempo shelf columns, collapsing to one column at accessibility text sizes.
+    private var shelfColumns: [GridItem] {
+        let count = dynamicTypeSize.isAccessibilitySize ? 1 : 2
+        return Array(
+            repeating: GridItem(.flexible(), spacing: theme.layout.gridSpacing),
+            count: count
+        )
+    }
+
+    /// Renders Tempo's hero and adaptive shelf.
     @ViewBuilder
     private var tempoShelf: some View {
         let papers = model.displayedPapers
@@ -90,11 +101,7 @@ struct FeedPapersView: View {
                     }
                 }
             )
-            let columns = [
-                GridItem(.flexible(), spacing: theme.layout.gridSpacing),
-                GridItem(.flexible(), spacing: theme.layout.gridSpacing),
-            ]
-            LazyVGrid(columns: columns, spacing: theme.layout.gridSpacing) {
+            LazyVGrid(columns: shelfColumns, spacing: theme.layout.gridSpacing) {
                 ForEach(Array(papers.dropFirst()), id: \.id) { paper in
                     AppPaperShelfTile(
                         paper: paper,
