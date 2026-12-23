@@ -162,10 +162,11 @@ struct AppTabBar: View {
         .accessibilityHidden(true)
     }
 
-    /// The pending task count badge.
+    /// The pending task count badge, with capped text size so it stays clear of the fixed-size icon.
     private func badgeView(_ count: Int) -> some View {
         Text(count > 99 ? "99+" : "\(count)")
             .font(theme.typography.caption.weight(.bold))
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .foregroundStyle(theme.palette.tabBarBadgeForeground)
             .padding(.horizontal, 5)
             .frame(minWidth: 18, minHeight: 18)

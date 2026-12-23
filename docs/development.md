@@ -48,8 +48,9 @@ sees the intended commit. `just check` also verifies the baseline against
 Push the branch and run `just signoff` from its clean checkout. The recipe
 reruns `just check` and posts `signoff/local` to that exact commit only after
 every check passes. Run it again after each push that changes the PR head.
-GitHub Actions still builds and tests the iOS app on a hosted Simulator for
-PRs to `main`. Both the local signoff and the native check must pass to merge.
+Merging to `main` requires both `signoff/local` and `signoff/ios`, so run
+`just signoff ios` on a Mac as well. GitHub Actions also builds and tests the
+iOS app on a hosted Simulator for PRs to `main`; that check is not required.
 
 On a Mac with Xcode and an available iPhone Simulator, `just ios` checks for a
 clean checkout, runs `xcodegen generate`, runs `just check`, runs the app tests
@@ -57,8 +58,6 @@ on the first available iPhone Simulator, and launches the sample feed in every
 theme at default and accessibility-extra-large text sizes, saving screenshots
 under the gitignored `build/ios/sample-feed/` directory. `just signoff ios`
 runs the same verification and posts `signoff/ios` to that exact commit.
-`just signoff` still runs `just check` and posts `signoff/local`; update the
-`main` ruleset separately if it should require `signoff/ios`.
 
 ## Generate and build
 
