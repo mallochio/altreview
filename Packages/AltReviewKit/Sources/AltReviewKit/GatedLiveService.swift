@@ -24,6 +24,12 @@ struct GatedLiveService: AltReviewService {
         throw AltReviewError.unauthenticated
     }
 
+    /// Returns the gated batch paper result.
+    func papers(ids _: [String]) async throws -> [Paper] {
+        try require(.paperReading)
+        throw AltReviewError.unauthenticated
+    }
+
     /// Returns the gated discussion result.
     func discussion(forumID _: String, cursor _: String?) async throws -> Page<CommentNode> {
         try require(.discussionReading)

@@ -10,6 +10,8 @@ public protocol AltReviewService: Sendable {
     func feed(_ query: FeedQuery) async throws -> Page<Paper>
     /// Returns one paper.
     func paper(id: String) async throws -> Paper
+    /// Returns the readable papers among `ids` in no particular order, leaving out unknown, unreadable, or failed ones.
+    func papers(ids: [String]) async throws -> [Paper]
     /// Returns threaded comments for a forum.
     func discussion(forumID: String, cursor: String?) async throws -> Page<CommentNode>
     /// Returns bounded, validated PDF bytes for a paper.
