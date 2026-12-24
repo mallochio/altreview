@@ -8,33 +8,28 @@ struct ViewerIdentity: Hashable, Sendable {
     let emails: [String]
     /// The group identifiers the viewer belongs to.
     let groups: [String]
+    /// The identifiers used to match OpenReview readers, computed once per viewer.
+    let identifiers: Set<String>
 
     /// Creates a viewer identity.
     init(profileID: String, emails: [String] = [], groups: [String] = []) {
         self.profileID = profileID
         self.emails = emails
         self.groups = groups
+        var identifiers = Set(groups)
+        if !profileID.isEmpty {
+            identifiers.insert(profileID)
+        }
+        for email in emails {
+            identifiers.insert(email)
+            identifiers.insert(email.lowercased())
+        }
+        self.identifiers = identifiers
     }
 
     /// Whether the viewer has a stable profile identifier.
     var isAuthenticated: Bool {
         !profileID.isEmpty
-    }
-
-    /// The identifiers used to match OpenReview readers.
-    var identifiers: Set<String> {
-        var result = Set<String>()
-        if !profileID.isEmpty {
-            result.insert(profileID)
-        }
-        for email in emails {
-            result.insert(email)
-            result.insert(email.lowercased())
-        }
-        for group in groups {
-            result.insert(group)
-        }
-        return result
     }
 }
 

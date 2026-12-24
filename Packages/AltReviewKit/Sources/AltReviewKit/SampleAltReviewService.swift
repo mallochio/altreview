@@ -54,7 +54,7 @@ actor SampleAltReviewService: AltReviewService {
         let filtered = query.filterLocalPapers(SamplePaperFixtures.papers)
         let start = min(offset, filtered.count)
         let end = min(start + query.limit, filtered.count)
-        let items = Array(filtered[start ..< end])
+        let items = filtered[start ..< end].map(withReplyCount)
         let next = end < filtered.count ? String(end) : nil
         return Page(items: items, totalCount: filtered.count, nextCursor: next)
     }
@@ -64,7 +64,12 @@ actor SampleAltReviewService: AltReviewService {
         guard let paper = SampleFixtures.paper(id: id) else {
             throw AltReviewError.invalidInput("Unknown paper identifier.")
         }
-        return paper
+        return withReplyCount(paper)
+    }
+
+    /// Returns the known sample papers among `ids`.
+    func papers(ids: [String]) async throws -> [Paper] {
+        ids.compactMap(SampleFixtures.paper(id:))
     }
 
     /// Returns paginated top-level sample comments.
@@ -140,6 +145,13 @@ actor SampleAltReviewService: AltReviewService {
             return []
         }
         return SampleDiscussionFixtures.discussion(for: paper)
+    }
+
+    /// Returns the paper with the size of its current discussion as its reply count.
+    func withReplyCount(_ paper: Paper) -> Paper {
+        var counted = paper
+        counted.replyCount = CommentNode.count(in: currentDiscussion(forumID: paper.id))
+        return counted
     }
 
     /// Records a confirmed reply before publishing it in the discussion.

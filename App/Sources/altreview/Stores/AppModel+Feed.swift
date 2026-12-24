@@ -31,25 +31,22 @@ extension AppModel {
         feedIsLoadingMore = false
         feedError = nil
         let query = makeQuery(cursor: nil)
+        appliedSearchText = query.searchText ?? ""
         defer {
             if feedRequestToken == token { feedIsLoading = false }
         }
         do {
             let page = try await service.feed(query)
-            guard feedRequestToken == token else {
-                return
-            }
+            guard feedRequestToken == token else { return }
             papers = page.items
             cache(page.items)
             nextCursor = page.nextCursor
             totalCount = page.totalCount
             feedHasLoaded = true
-        } catch is CancellationError {
-            return
         } catch {
-            guard feedRequestToken == token else {
-                return
-            }
+            guard feedRequestToken == token else { return }
+            appliedSearchText = nil
+            guard !(error is CancellationError) else { return }
             feedError = message(for: error)
             feedHasLoaded = true
         }
@@ -82,8 +79,11 @@ extension AppModel {
         }
     }
 
-    /// Applies the current search text and filters.
+    /// Reloads the feed only when the search text differs from the one already applied.
     func applySearch() async {
+        guard trimmedSearchText != appliedSearchText else {
+            return
+        }
         await reloadFeed()
     }
 
@@ -164,14 +164,18 @@ extension AppModel {
 
     /// Builds a feed query for the current filters.
     private func makeQuery(cursor: String?) -> FeedQuery {
-        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return FeedQuery(
+        FeedQuery(
             venueID: selectedVenueID,
-            searchText: trimmed.isEmpty ? nil : trimmed,
+            searchText: trimmedSearchText.isEmpty ? nil : trimmedSearchText,
             topic: selectedTopic == "All" ? nil : selectedTopic,
             limit: 20,
             cursor: cursor
         )
+    }
+
+    /// The search text without surrounding whitespace, as the feed query uses it.
+    private var trimmedSearchText: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Stores loaded papers in the cache.
@@ -181,12 +185,19 @@ extension AppModel {
         }
     }
 
-    /// Fetches saved papers that are not cached yet.
+    /// Fetches saved papers that are not cached yet in batches, joining a load that is already running.
     private func loadMissingSavedPapers() async {
+        if let savedPapersLoad { return await savedPapersLoad.value }
         let revision = modeRevision
-        for id in localState.savedPaperIDs where paperCache[id] == nil {
+        let missing = localState.savedPaperIDs.filter { paperCache[$0] == nil }
+        guard !missing.isEmpty else { return }
+        let load = Task {
+            let loaded = await (try? service.papers(ids: Array(missing))) ?? []
             guard revision == modeRevision else { return }
-            _ = try? await loadPaper(id: id)
+            cache(loaded)
         }
+        savedPapersLoad = load
+        await load.value
+        if savedPapersLoad == load { savedPapersLoad = nil }
     }
 }

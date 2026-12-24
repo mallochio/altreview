@@ -32,6 +32,8 @@ public struct Paper: Identifiable, Hashable, Codable, Sendable {
     public let nonreaders: [String]
     /// Sample-only presentation fields.
     public let editorial: PaperEditorial?
+    /// The forum's reply count when the service reported one with the paper.
+    public var replyCount: Int?
 
     /// Creates a paper value.
     public init(
@@ -49,7 +51,8 @@ public struct Paper: Identifiable, Hashable, Codable, Sendable {
         pdfAvailable: Bool = false,
         readers: [String] = [],
         nonreaders: [String] = [],
-        editorial: PaperEditorial? = nil
+        editorial: PaperEditorial? = nil,
+        replyCount: Int? = nil
     ) {
         self.id = id
         self.forumID = forumID
@@ -66,6 +69,7 @@ public struct Paper: Identifiable, Hashable, Codable, Sendable {
         self.readers = readers
         self.nonreaders = nonreaders
         self.editorial = editorial
+        self.replyCount = replyCount
     }
 }
 
