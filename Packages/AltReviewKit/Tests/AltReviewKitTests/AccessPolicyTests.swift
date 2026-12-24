@@ -43,7 +43,7 @@ struct AccessPolicyTests {
 
     @Test("Field-level readers only narrow access")
     func fieldRedaction() {
-        let viewer = ViewerIdentity(profileID: "~Viewer1", groups: ["Venue/Reviewers"])
+        let viewer = ViewerIdentity(profileID: "~Viewer1", groups: ["Venue/Area_Chairs", "Venue/Reviewers"])
         let content = NoteContent(fields: [
             "title": ContentField(value: .string("Public title"), readers: nil),
             "authors": ContentField(
