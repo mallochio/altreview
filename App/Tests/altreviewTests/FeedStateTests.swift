@@ -44,6 +44,30 @@ struct FeedStateTests {
         #expect(model.feedError == nil)
     }
 
+    @Test func reapplyingTheSameSearchKeepsLoadedPapers() async {
+        let model = makeModel(store: LocalStore(baseDirectory: testDirectory()))
+        await model.bootstrap()
+        let allIDs = model.papers.map(\.id)
+        model.papers.removeLast(allIDs.count - 2)
+        let shown = model.papers.map(\.id)
+
+        model.searchText = "  "
+        await model.applySearch()
+        #expect(model.papers.map(\.id) == shown)
+
+        model.searchText = " Avery Lumen "
+        await model.applySearch()
+        #expect(model.papers.map(\.id) == ["small-models-long-contexts"])
+        model.papers = []
+        model.searchText = "Avery Lumen"
+        await model.applySearch()
+        #expect(model.papers.isEmpty)
+
+        model.searchText = ""
+        await model.applySearch()
+        #expect(model.papers.map(\.id) == allIDs)
+    }
+
     @Test func failedWritesDoNotPublishLocalChanges() async throws {
         let store = LocalStore(baseDirectory: testDirectory(), writeState: { _, _ in throw CocoaError(.fileWriteNoPermission) })
         let model = makeModel(store: store)
