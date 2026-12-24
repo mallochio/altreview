@@ -15,6 +15,7 @@ SWIFTLY_BIN="${SWIFTLY_BIN_DIR}/swiftly"
 install_system_dependencies() {
   local packages=(
     binutils
+    binutils-gold
     ca-certificates
     gcc
     git
