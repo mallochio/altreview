@@ -76,6 +76,8 @@ final class AppModel {
     var inFlightConfirmations: Set<String> = []
     /// Task that dismisses the current toast.
     var toastDismissTask: Task<Void, Never>?
+    /// The running fetch of uncached saved papers, which repeated Saved toggles join.
+    var savedPapersLoad: Task<Void, Never>?
 
     /// Creates the model with device-backed dependencies.
     convenience init() {
@@ -212,6 +214,8 @@ final class AppModel {
     private func resetForModeChange() {
         modeRevision = UUID()
         feedRequestToken = UUID()
+        savedPapersLoad?.cancel()
+        savedPapersLoad = nil
         capabilities = nil
         papers = []
         paperCache = [:]

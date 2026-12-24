@@ -67,6 +67,11 @@ actor SampleAltReviewService: AltReviewService {
         return paper
     }
 
+    /// Returns the known sample papers among `ids`.
+    func papers(ids: [String]) async throws -> [Paper] {
+        ids.compactMap(SampleFixtures.paper(id:))
+    }
+
     /// Returns paginated top-level sample comments.
     func discussion(forumID: String, cursor: String?) async throws -> Page<CommentNode> {
         guard SampleFixtures.paper(id: forumID) != nil else {
