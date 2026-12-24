@@ -21,7 +21,7 @@ jobs:
         run: brew install xcodegen
       - name: Generate project
         run: xcodegen generate
-      - name: Build and test on iPhone Simulator
+      - name: Build for testing on iPhone Simulator
         run: |
           set -o pipefail
           device=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | first | .udid // empty')
@@ -29,8 +29,23 @@ jobs:
           xcodebuild -project altreview.xcodeproj -scheme altreview \
             -destination "platform=iOS Simulator,id=$device" \
             -derivedDataPath "$RUNNER_TEMP/altreview-build" \
-            -skipPackagePluginValidation -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+            -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build-for-testing
           echo "SIMULATOR_UDID=$device" >> "$GITHUB_ENV"
+      # xcodebuild shuts down a Simulator it booted itself, which made the
+      # screenshot step boot it a second time. Booting it here keeps it running
+      # for the screenshots. The build comes first because the boot saturates
+      # the hosted runner's three cores and slows a parallel build down.
+      - name: Boot the Simulator
+        run: |
+          xcrun simctl boot "$SIMULATOR_UDID"
+          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+      - name: Test on iPhone Simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project altreview.xcodeproj -scheme altreview \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/altreview-build" \
+            -skipPackagePluginValidation -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building
       - name: Launch and capture the sample feed in each theme
         run: |
           xcrun simctl bootstatus "$SIMULATOR_UDID" -b
