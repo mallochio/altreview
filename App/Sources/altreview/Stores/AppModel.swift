@@ -60,6 +60,8 @@ final class AppModel {
     let dependencies: AppDependencies
     /// Cached papers keyed by identifier.
     var paperCache: [String: Paper] = [:]
+    /// Reply counts from the latest discussion load, keyed by forum identifier.
+    var replyCounts: [String: Int] = [:]
     /// Base tasks returned by the service for the active mode.
     var baseTasks: [TaskItem] = []
     /// Request token used to ignore stale feed responses.
@@ -215,6 +217,7 @@ final class AppModel {
         capabilities = nil
         papers = []
         paperCache = [:]
+        replyCounts = [:]
         feedError = nil
         nextCursor = nil
         totalCount = nil

@@ -30,6 +30,7 @@ struct LiveServiceReadTests {
         #expect(page.items[0].venue == "Live Venue")
         #expect(page.items[0].pdfAvailable)
         #expect(page.items[0].editorial == nil)
+        #expect(page.items[0].replyCount == 2)
         let request = try #require(await mock.allRequests().first)
         #expect(request.operationID == "getNotes")
         #expect(request.path.contains("content.venueid=LiveVenue"))
