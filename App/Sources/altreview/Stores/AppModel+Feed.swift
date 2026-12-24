@@ -181,12 +181,19 @@ extension AppModel {
         }
     }
 
-    /// Fetches saved papers that are not cached yet.
+    /// Fetches saved papers that are not cached yet in batches, joining a load that is already running.
     private func loadMissingSavedPapers() async {
+        if let savedPapersLoad { return await savedPapersLoad.value }
         let revision = modeRevision
-        for id in localState.savedPaperIDs where paperCache[id] == nil {
+        let missing = localState.savedPaperIDs.filter { paperCache[$0] == nil }
+        guard !missing.isEmpty else { return }
+        let load = Task {
+            let loaded = await (try? service.papers(ids: Array(missing))) ?? []
             guard revision == modeRevision else { return }
-            _ = try? await loadPaper(id: id)
+            cache(loaded)
         }
+        savedPapersLoad = load
+        await load.value
+        if savedPapersLoad == load { savedPapersLoad = nil }
     }
 }
