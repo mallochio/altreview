@@ -43,4 +43,9 @@ public struct CommentNode: Identifiable, Hashable, Codable, Sendable {
         self.replies = replies
         self.isMock = isMock
     }
+
+    /// Counts the given comments and all of their nested replies.
+    public static func count(in nodes: [CommentNode]) -> Int {
+        nodes.reduce(0) { $0 + 1 + count(in: $1.replies) }
+    }
 }

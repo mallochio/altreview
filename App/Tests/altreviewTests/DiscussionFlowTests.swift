@@ -16,5 +16,6 @@ struct DiscussionFlowTests {
         let comments = try await model.discussion(for: paper)
         #expect(comments.filter(\.isMock).count == 21)
         #expect(comments.last?.body == "Synthetic reply 21")
+        #expect(model.replyCounts[paper.id] == 25)
     }
 }

@@ -9,26 +9,16 @@ enum SafeContent {
 
     /// Produces plain display text with tags and control characters removed.
     static func plainText(_ input: String, limit: Int = displayLimit) -> String {
-        let capped = String(input.prefix(inputLimit))
-        let withoutTags = strippingTags(from: capped)
-        let normalized = withoutControlCharacters(withoutTags).replacingOccurrences(of: "\t", with: " ")
-        let collapsed = collapseNewlines(in: normalized)
-        let trimmed = collapsed.trimmingCharacters(in: .whitespacesAndNewlines)
+        let visible = visibleScalars(of: input.prefix(inputLimit), keepingTabs: false)
+        let collapsed = collapseNewlines(in: strippingTags(from: visible))
+        let trimmed = String(collapsed).trimmingCharacters(in: .whitespacesAndNewlines)
         return truncate(trimmed, limit: limit)
     }
 
     /// Keeps draft markup literal so the preview shows what was entered.
     static func literalText(_ input: String) -> String {
-        truncate(withoutControlCharacters(String(input.prefix(inputLimit))), limit: displayLimit)
-    }
-
-    /// Removes unsafe control characters while preserving line breaks and tabs.
-    private static func withoutControlCharacters(_ input: String) -> String {
-        let normalized = input.replacingOccurrences(of: "\r\n", with: "\n")
-        let cleaned = normalized.unicodeScalars.filter { scalar in
-            scalar == "\n" || scalar == "\t" || !CharacterSet.controlCharacters.contains(scalar)
-        }
-        return String(String.UnicodeScalarView(cleaned))
+        let visible = visibleScalars(of: input.prefix(inputLimit), keepingTabs: true)
+        return truncate(String(String.UnicodeScalarView(visible)), limit: displayLimit)
     }
 
     /// Parses safe inline Markdown for display without interpreting HTML.
@@ -51,36 +41,75 @@ enum SafeContent {
         return url.host?.isEmpty == false
     }
 
-    /// Removes angle-bracket tags with a bounded single pass.
-    private static func strippingTags(from input: String) -> String {
-        var result = String()
-        result.reserveCapacity(input.count)
-        var index = input.startIndex
-        while index < input.endIndex {
-            let character = input[index]
-            if character == "<", let close = input[index...].firstIndex(of: ">") {
-                index = input.index(after: close)
-                continue
+    /// Drops control and format scalars except line breaks and tabs, optionally turning tabs into spaces.
+    private static func visibleScalars(of input: Substring, keepingTabs: Bool) -> [Unicode.Scalar] {
+        var scalars: [Unicode.Scalar] = []
+        scalars.reserveCapacity(input.utf8.count)
+        for scalar in input.unicodeScalars {
+            if scalar == "\t" {
+                scalars.append(keepingTabs ? scalar : " ")
+            } else if scalar == "\n" || !isControl(scalar) {
+                scalars.append(scalar)
             }
-            result.append(character)
-            index = input.index(after: index)
+        }
+        return scalars
+    }
+
+    /// Matches `CharacterSet.controlCharacters`, skipping the set lookup for ASCII.
+    private static func isControl(_ scalar: Unicode.Scalar) -> Bool {
+        if scalar.isASCII {
+            return scalar.value < 0x20 || scalar.value == 0x7F
+        }
+        return CharacterSet.controlCharacters.contains(scalar)
+    }
+
+    /// Removes tags, comments, and autolinks in one linear pass while keeping a bare `<` as text.
+    ///
+    /// A `<` opens a tag only when a letter, `/`, `!`, or `?` follows it and a `>` closes it later,
+    /// which is what both HTML and CommonMark require. A space replaces a tag that directly follows a
+    /// kept `<`, so removing the tag cannot join that `<` to the text after it.
+    private static func strippingTags(from scalars: [Unicode.Scalar]) -> String.UnicodeScalarView {
+        var result = String.UnicodeScalarView()
+        var nextClose = -1
+        var index = 0
+        while index < scalars.count {
+            let scalar = scalars[index]
+            if scalar == "<", index + 1 < scalars.count, opensTag(scalars[index + 1]) {
+                if nextClose < index {
+                    nextClose = scalars[(index + 1)...].firstIndex(of: ">") ?? scalars.count
+                }
+                if nextClose < scalars.count {
+                    if result.last == "<" {
+                        result.append(" ")
+                    }
+                    index = nextClose + 1
+                    continue
+                }
+            }
+            result.append(scalar)
+            index += 1
         }
         return result
     }
 
+    /// Returns whether a `<` followed by this scalar can start a tag, comment, or autolink.
+    private static func opensTag(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar {
+        case "a" ... "z", "A" ... "Z", "/", "!", "?":
+            true
+        default:
+            false
+        }
+    }
+
     /// Collapses runs of blank lines to at most one blank line.
-    private static func collapseNewlines(in input: String) -> String {
-        var result = String()
+    private static func collapseNewlines(in input: String.UnicodeScalarView) -> String.UnicodeScalarView {
+        var result = String.UnicodeScalarView()
         var newlineRun = 0
-        for character in input {
-            if character == "\n" {
-                newlineRun += 1
-                if newlineRun <= 2 {
-                    result.append(character)
-                }
-            } else {
-                newlineRun = 0
-                result.append(character)
+        for scalar in input {
+            newlineRun = scalar == "\n" ? newlineRun + 1 : 0
+            if newlineRun <= 2 {
+                result.append(scalar)
             }
         }
         return result

@@ -62,6 +62,8 @@ final class AppModel {
     let dependencies: AppDependencies
     /// Cached papers keyed by identifier.
     var paperCache: [String: Paper] = [:]
+    /// Reply counts from the latest discussion load, keyed by forum identifier.
+    var replyCounts: [String: Int] = [:]
     /// Base tasks returned by the service for the active mode.
     var baseTasks: [TaskItem] = []
     /// Request token used to ignore stale feed responses.
@@ -78,6 +80,8 @@ final class AppModel {
     var inFlightConfirmations: Set<String> = []
     /// Task that dismisses the current toast.
     var toastDismissTask: Task<Void, Never>?
+    /// The running fetch of uncached saved papers, which repeated Saved toggles join.
+    var savedPapersLoad: Task<Void, Never>?
 
     /// Creates the model with device-backed dependencies.
     convenience init() {
@@ -214,9 +218,12 @@ final class AppModel {
     private func resetForModeChange() {
         modeRevision = UUID()
         feedRequestToken = UUID()
+        savedPapersLoad?.cancel()
+        savedPapersLoad = nil
         capabilities = nil
         papers = []
         paperCache = [:]
+        replyCounts = [:]
         feedError = nil
         nextCursor = nil
         totalCount = nil
