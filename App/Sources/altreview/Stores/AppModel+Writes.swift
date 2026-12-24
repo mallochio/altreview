@@ -22,6 +22,7 @@ extension AppModel {
             cursor = page.nextCursor
             if let cursor, !visited.insert(cursor).inserted { throw AltReviewError.malformedResponse }
         } while cursor != nil
+        replyCounts[forumID] = CommentNode.count(in: comments)
         return comments
     }
 

@@ -9,8 +9,10 @@ struct PaperDiscussionLink: View {
     @Environment(\.theme) private var theme
     /// The shared application model.
     @Environment(AppModel.self) private var model
-    /// The discussion count after a successful read.
-    @State private var count: Int?
+    /// The latest loaded count, or the count the service reported with the paper.
+    private var count: Int? {
+        model.replyCounts[paper.forumID ?? paper.id] ?? paper.replyCount
+    }
 
     /// The navigation card.
     var body: some View {
@@ -21,7 +23,7 @@ struct PaperDiscussionLink: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Discussion").font(theme.typography.headline).foregroundStyle(theme.palette.textPrimary)
-                    Text(count.map { "\($0) replies" } ?? "Open threaded replies")
+                    Text(count.map { $0 == 1 ? "1 reply" : "\($0) replies" } ?? "Open threaded replies")
                         .font(theme.typography.footnote)
                         .foregroundStyle(theme.palette.textSecondary)
                 }
@@ -35,15 +37,5 @@ struct PaperDiscussionLink: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Open discussion")
-        .task(id: paper.id) {
-            if let comments = try? await model.discussion(for: paper) {
-                count = Self.countComments(comments)
-            }
-        }
-    }
-
-    /// Includes descendants in the count.
-    private static func countComments(_ nodes: [CommentNode]) -> Int {
-        nodes.reduce(0) { $0 + 1 + countComments($1.replies) }
     }
 }
