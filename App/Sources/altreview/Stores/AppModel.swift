@@ -28,6 +28,8 @@ final class AppModel {
     var feedHasLoaded = false
     /// The current search text.
     var searchText = ""
+    /// The trimmed search text of the current or last successful feed reload; `nil` after a failed one.
+    var appliedSearchText: String?
     /// The selected topic chip.
     var selectedTopic = "All"
     /// Whether the feed shows only saved papers.
@@ -220,6 +222,7 @@ final class AppModel {
         totalCount = nil
         feedHasLoaded = false
         searchText = ""
+        appliedSearchText = nil
         selectedTopic = "All"
         savedOnly = false
         venues = []
