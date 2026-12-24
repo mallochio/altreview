@@ -87,6 +87,19 @@ struct SampleWriteFlowTests {
         )
     }
 
+    @Test("Sample papers report a reply count that includes confirmed nested replies")
+    func replyCountFollowsConfirmedReplies() async throws {
+        let service = AltReviewServiceFactory.make(mode: .sample)
+        let forumID = "small-models-long-contexts"
+        #expect(try await service.paper(id: forumID).replyCount == 4)
+        let audience = try await service.replyAudiences(forumID: forumID)[1]
+        let draft = ReplyDraft(forumID: forumID, parentID: "\(forumID)-comment-1", body: "Nested reply", audience: audience)
+        _ = try await service.confirmReply(service.prepareReply(draft))
+        #expect(try await service.paper(id: forumID).replyCount == 5)
+        let feed = try await service.feed(FeedQuery(limit: 10)).items
+        #expect(feed.first { $0.id == forumID }?.replyCount == 5)
+    }
+
     @Test("Confirmed nested sample replies survive service recreation")
     func replyRestoration() async throws {
         let file = FileManager.default.temporaryDirectory

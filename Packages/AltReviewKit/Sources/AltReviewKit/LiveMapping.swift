@@ -24,7 +24,8 @@ enum LiveMapping {
             pdfAvailable: !(redacted.content.pdf ?? "").isEmpty,
             readers: redacted.readers,
             nonreaders: redacted.nonreaders,
-            editorial: nil
+            editorial: nil,
+            replyCount: redacted.replyCount
         )
     }
 
@@ -52,18 +53,29 @@ enum LiveMapping {
     }
 
     /// Builds a threaded tree from flat comments.
+    ///
+    /// Comments whose parent chain loops back on itself are never reached
+    /// from a top-level comment. Each loop is surfaced as an extra
+    /// top-level thread, started at its oldest comment and placed after
+    /// the regular threads, instead of being dropped.
     static func buildTree(from comments: [CommentNode]) -> [CommentNode] {
-        let ids = Set(comments.map(\.id))
+        let sorted = comments.sorted(by: compareComments)
+        let ids = Set(sorted.map(\.id))
         var byParent: [String: [CommentNode]] = [:]
         var roots: [CommentNode] = []
-        for comment in comments.sorted(by: compareComments) {
+        for comment in sorted {
             if let parent = comment.parentID, ids.contains(parent) {
                 byParent[parent, default: []].append(comment)
             } else {
                 roots.append(comment)
             }
         }
-        return roots.map { attach($0, children: byParent, visited: []) }
+        var attached = 0
+        var tree = roots.map { attach($0, children: byParent, count: &attached) }
+        if attached != sorted.count || ids.count != sorted.count {
+            appendLoops(to: &tree, from: sorted, children: byParent)
+        }
+        return tree
     }
 
     /// Maps a venue group to a public venue.
@@ -102,21 +114,97 @@ enum LiveMapping {
         return lhs.createdAt < rhs.createdAt
     }
 
-    /// Attaches nested children to one comment.
+    /// Attaches nested children to one comment without recursing, so deep
+    /// reply chains cost linear time and stack space.
+    ///
+    /// A child whose identifier is already on the path from `root` is
+    /// skipped, which stops loops in the parent chain. A child without
+    /// replies cannot close a loop, so it is attached directly. Adds one to
+    /// `count` for every attached comment.
     private static func attach(
-        _ node: CommentNode,
+        _ root: CommentNode,
         children: [String: [CommentNode]],
-        visited: Set<String>
+        count: inout Int
     ) -> CommentNode {
-        guard !visited.contains(node.id) else {
-            return node
+        count += 1
+        guard let replies = children[root.id] else {
+            return root
         }
-        var nextVisited = visited
-        nextVisited.insert(node.id)
-        let nested = (children[node.id] ?? []).map {
-            attach($0, children: children, visited: nextVisited)
+        var stack = [TreeFrame(node: root, children: replies)]
+        var path: Set<String> = [root.id]
+        while true {
+            let top = stack.count - 1
+            if let child = stack[top].nextChild() {
+                guard let replies = children[child.id] else {
+                    count += 1
+                    stack[top].built.append(child)
+                    continue
+                }
+                if path.insert(child.id).inserted {
+                    count += 1
+                    stack.append(TreeFrame(node: child, children: replies))
+                }
+                continue
+            }
+            let frame = stack.removeLast()
+            path.remove(frame.node.id)
+            let built = frame.node.withReplies(frame.built)
+            guard top > 0 else {
+                return built
+            }
+            stack[top - 1].built.append(built)
         }
-        return node.withReplies(nested)
+    }
+
+    /// Appends one top-level thread for each parent loop that no regular
+    /// thread reached, so the comments in it are not dropped.
+    private static func appendLoops(
+        to tree: inout [CommentNode],
+        from sorted: [CommentNode],
+        children: [String: [CommentNode]]
+    ) {
+        var reached = Set<String>()
+        insertIDs(of: tree, into: &reached)
+        let unreached = sorted.filter { !reached.contains($0.id) }
+        let byID = Dictionary(unreached.map { ($0.id, $0) }) { first, _ in first }
+        var attached = 0
+        for comment in unreached where !reached.contains(comment.id) {
+            let start = oldestInLoop(above: comment, byID: byID)
+            let thread = attach(start, children: children, count: &attached)
+            insertIDs(of: [thread], into: &reached)
+            tree.append(thread)
+        }
+    }
+
+    /// Adds the identifiers of `nodes` and all their replies to `reached`.
+    private static func insertIDs(of nodes: [CommentNode], into reached: inout Set<String>) {
+        var pending = nodes
+        while let node = pending.popLast() {
+            reached.insert(node.id)
+            pending.append(contentsOf: node.replies)
+        }
+    }
+
+    /// Follows parents up from `comment` and returns the oldest comment in
+    /// the loop it ends in, or `comment` when the chain does not loop.
+    private static func oldestInLoop(
+        above comment: CommentNode,
+        byID: [String: CommentNode]
+    ) -> CommentNode {
+        var chain = [comment]
+        var seen: Set<String> = [comment.id]
+        while let parent = chain[chain.count - 1].parentID.flatMap({ byID[$0] }) {
+            guard seen.insert(parent.id).inserted else {
+                break
+            }
+            chain.append(parent)
+        }
+        guard let closing = chain[chain.count - 1].parentID,
+              let loopStart = chain.firstIndex(where: { $0.id == closing })
+        else {
+            return comment
+        }
+        return chain[loopStart...].min(by: compareComments) ?? comment
     }
 
     /// Extracts a safe comment body from note content.
@@ -139,5 +227,27 @@ enum LiveMapping {
         let parts = trimmed.split(separator: "/")
         let last = parts.last.map(String.init) ?? trimmed
         return last.replacingOccurrences(of: "_", with: " ")
+    }
+}
+
+/// One comment whose replies are still being attached.
+private struct TreeFrame {
+    /// The comment being built.
+    let node: CommentNode
+    /// The direct replies, sorted oldest first.
+    let children: [CommentNode]
+    /// The index of the next reply to visit.
+    var next = 0
+    /// The replies that are already fully built.
+    var built: [CommentNode] = []
+
+    /// Returns the next reply to visit and advances past it, or nil when
+    /// every reply was visited.
+    mutating func nextChild() -> CommentNode? {
+        guard next < children.count else {
+            return nil
+        }
+        next += 1
+        return children[next - 1]
     }
 }

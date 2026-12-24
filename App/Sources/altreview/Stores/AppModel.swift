@@ -28,6 +28,8 @@ final class AppModel {
     var feedHasLoaded = false
     /// The current search text.
     var searchText = ""
+    /// The trimmed search text of the current or last successful feed reload; `nil` after a failed one.
+    var appliedSearchText: String?
     /// The selected topic chip.
     var selectedTopic = "All"
     /// Whether the feed shows only saved papers.
@@ -60,6 +62,8 @@ final class AppModel {
     let dependencies: AppDependencies
     /// Cached papers keyed by identifier.
     var paperCache: [String: Paper] = [:]
+    /// Reply counts from the latest discussion load, keyed by forum identifier.
+    var replyCounts: [String: Int] = [:]
     /// Base tasks returned by the service for the active mode.
     var baseTasks: [TaskItem] = []
     /// Request token used to ignore stale feed responses.
@@ -219,11 +223,13 @@ final class AppModel {
         capabilities = nil
         papers = []
         paperCache = [:]
+        replyCounts = [:]
         feedError = nil
         nextCursor = nil
         totalCount = nil
         feedHasLoaded = false
         searchText = ""
+        appliedSearchText = nil
         selectedTopic = "All"
         savedOnly = false
         venues = []
