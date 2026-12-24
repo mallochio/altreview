@@ -110,6 +110,26 @@ struct LiveServiceReadTests {
         #expect(page.items[0].author == "Reviewer1")
     }
 
+    @Test("Live discussion with more than 20 roots downloads the forum once")
+    func discussionFetchesForumOnce() async throws {
+        let roots = (0 ..< 45).map { makeCommentJSON(id: "c\($0)", forum: "paper-1", parent: nil, body: "Root \($0)") }
+        let reply = makeCommentJSON(id: "r1", forum: "paper-1", parent: "c44", body: "Reply")
+        let forum = MockResponse.json(makeNotesResponse([makePaperJSON(id: "paper-1")] + roots + [reply]))
+        let mock = MockTransport(responses: [forum, forum, forum])
+        let service = makeLiveService(transport: mock, configuration: approvedReadConfig())
+        var loaded: [CommentNode] = []
+        var cursor: String?
+        repeat {
+            let page = try await service.discussion(forumID: "paper-1", cursor: cursor)
+            loaded += page.items
+            cursor = page.nextCursor
+        } while cursor != nil
+        #expect(await mock.allRequests().count == 1)
+        #expect(loaded.count == 45)
+        #expect(Set(loaded.map(\.id)) == Set((0 ..< 45).map { "c\($0)" }))
+        #expect(loaded.first { $0.id == "c44" }?.replies.map(\.id) == ["r1"])
+    }
+
     @Test("Live venues and submission forms parse groups and invitations")
     func venuesAndForm() async throws {
         let group = makeGroupJSON(id: "LiveVenue")
