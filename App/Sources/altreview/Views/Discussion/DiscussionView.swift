@@ -33,7 +33,7 @@ struct DiscussionView: View {
 
     /// The total number of comments including nested replies.
     private var totalCount: Int {
-        Self.count(comments)
+        CommentNode.count(in: comments)
     }
 
     /// The discussion content.
@@ -149,13 +149,6 @@ struct DiscussionView: View {
         } catch {
             errorMessage = model.message(for: error)
             isLoading = false
-        }
-    }
-
-    /// Counts comments recursively.
-    private static func count(_ nodes: [CommentNode]) -> Int {
-        nodes.reduce(0) { total, node in
-            total + 1 + count(node.replies)
         }
     }
 }

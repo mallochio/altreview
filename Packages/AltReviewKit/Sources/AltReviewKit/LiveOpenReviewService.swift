@@ -93,7 +93,7 @@ actor LiveOpenReviewService: AltReviewService {
         return paper
     }
 
-    /// Returns paginated top-level threaded comments.
+    /// Returns every top-level threaded comment from one forum download, starting at the cursor offset.
     func discussion(forumID: String, cursor: String?) async throws -> Page<CommentNode> {
         try require(.discussionReading)
         let offset = try Cursor.offset(cursor)
@@ -105,14 +105,10 @@ actor LiveOpenReviewService: AltReviewService {
             return LiveMapping.comment(from: note, forumID: forumID, viewer: viewer)
         }
         let tree = LiveMapping.buildTree(from: comments)
-        let pageSize = 20
-        let start = min(offset, tree.count)
-        let end = min(start + pageSize, tree.count)
-        let next = end < tree.count ? String(end) : nil
         return Page(
-            items: Array(tree[start ..< end]),
+            items: Array(tree.dropFirst(offset)),
             totalCount: tree.count,
-            nextCursor: next
+            nextCursor: nil
         )
     }
 

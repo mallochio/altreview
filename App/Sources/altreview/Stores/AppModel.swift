@@ -28,6 +28,8 @@ final class AppModel {
     var feedHasLoaded = false
     /// The current search text.
     var searchText = ""
+    /// The trimmed search text of the current or last successful feed reload; `nil` after a failed one.
+    var appliedSearchText: String?
     /// The selected topic chip.
     var selectedTopic = "All"
     /// Whether the feed shows only saved papers.
@@ -60,6 +62,8 @@ final class AppModel {
     let dependencies: AppDependencies
     /// Cached papers keyed by identifier.
     var paperCache: [String: Paper] = [:]
+    /// Reply counts from the latest discussion load, keyed by forum identifier.
+    var replyCounts: [String: Int] = [:]
     /// Base tasks returned by the service for the active mode.
     var baseTasks: [TaskItem] = []
     /// Request token used to ignore stale feed responses.
@@ -76,6 +80,8 @@ final class AppModel {
     var inFlightConfirmations: Set<String> = []
     /// Task that dismisses the current toast.
     var toastDismissTask: Task<Void, Never>?
+    /// The running fetch of uncached saved papers, which repeated Saved toggles join.
+    var savedPapersLoad: Task<Void, Never>?
 
     /// Creates the model with device-backed dependencies.
     convenience init() {
@@ -212,14 +218,18 @@ final class AppModel {
     private func resetForModeChange() {
         modeRevision = UUID()
         feedRequestToken = UUID()
+        savedPapersLoad?.cancel()
+        savedPapersLoad = nil
         capabilities = nil
         papers = []
         paperCache = [:]
+        replyCounts = [:]
         feedError = nil
         nextCursor = nil
         totalCount = nil
         feedHasLoaded = false
         searchText = ""
+        appliedSearchText = nil
         selectedTopic = "All"
         savedOnly = false
         venues = []

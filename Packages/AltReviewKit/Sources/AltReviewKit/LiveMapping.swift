@@ -24,7 +24,8 @@ enum LiveMapping {
             pdfAvailable: !(redacted.content.pdf ?? "").isEmpty,
             readers: redacted.readers,
             nonreaders: redacted.nonreaders,
-            editorial: nil
+            editorial: nil,
+            replyCount: redacted.replyCount
         )
     }
 
